@@ -1,11 +1,17 @@
-[gd_resource type="Resource" script_class="InvItemData" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="InvItemData" format=3 uid="uid://br2pl73linrj8"]
 
-[ext_resource type="Script" path="res://inventory_manager/core/inventory_item_data.gd" id="1_item"]
+[ext_resource type="Script" uid="uid://keru4f3g3ea4" path="res://inventory_manager/core/inventory_item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" uid="uid://dia377gvaawyh" path="res://demo/assets/sprites/items.png" id="2_items"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_coin"]
+atlas = ExtResource("2_items")
+region = Rect2(16, 0, 16, 16)
 
 [resource]
 script = ExtResource("1_item")
 id = &"coin"
 display_name = "Coin"
 description = "A shiny gold coin."
-max_stack = 1
+icon = SubResource("AtlasTexture_coin")
+max_stack = 100
 sort_key = "coin"

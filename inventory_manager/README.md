@@ -11,8 +11,8 @@ inventory_manager/
     inventory_stack.gd       # InvStack (Resource): item + quantity
     inventory_manager.gd     # InventoryManager (Resource): data/controller
   ui/                        # optional; safe to delete if you only need core
-    inventory_panel.tscn/.gd # InventoryPanel: binds to a manager and shows stacks
-    inventory_slot.tscn/.gd  # InventorySlot: one stack row
+    inventory_panel.tscn/.gd # InventoryPanel: grid view bound to a manager
+    inventory_slot.tscn/.gd  # InventorySlot: icon + quantity, hover details
 ```
 
 `core/` has no scene tree, input, font, or demo dependencies.
@@ -40,7 +40,7 @@ Instance `ui/inventory_panel.tscn` and bind it:
 inventory_panel.bind(inventory)
 ```
 
-The panel listens to `inventory_changed` and rebuilds its slots from `inventory.inventory`. Override `slot_scene` to customize the slot look.
+The panel listens to `inventory_changed` and rebuilds a grid of slots from `inventory.inventory`. Each slot shows the item's `icon` and stack quantity in the bottom-right corner; hovering a slot displays a description box with the item's `display_name` and `description`. Override `slot_scene` to customize the slot look and `columns` to change the grid width.
 
 ## API
 

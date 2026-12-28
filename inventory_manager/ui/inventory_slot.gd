@@ -1,19 +1,39 @@
 class_name InventorySlot
 extends PanelContainer
-## Visual representation of one stack in an [InventoryPanel].
+## Displays one stack: item icon, quantity in the bottom-right corner, and
+## emits hover signals so an [InventoryPanel] can show item details.
 
-@onready var item_label: Label = $ItemLabel
+signal hovered(slot: InventorySlot)
+signal unhovered(slot: InventorySlot)
+
+@onready var icon_rect: TextureRect = $Content/Icon
+@onready var quantity_label: Label = $Content/QuantityLabel
+
+var item_data: InvItemData = null
+
+
+func _ready() -> void:
+	mouse_entered.connect(_on_mouse_entered)
+	mouse_exited.connect(_on_mouse_exited)
 
 
 ## Displays [param item] and its [param quantity]. Call after adding the slot
-## to the scene tree so [member item_label] is ready.
+## to the scene tree so its child nodes are ready.
 func setup(item: InvItemData, quantity: int = 1) -> void:
-	if item == null:
-		item_label.text = ""
-		tooltip_text = ""
+	item_data = item
+	if item_data == null:
+		icon_rect.texture = null
+		quantity_label.text = ""
 		return
-	var text := item.display_name if item.display_name != "" else String(item.id)
-	if quantity > 1:
-		text = "%s x%d" % [text, quantity]
-	item_label.text = text
-	tooltip_text = item.description
+	icon_rect.texture = item_data.icon
+	quantity_label.text = str(quantity)
+
+
+func _on_mouse_entered() -> void:
+	self_modulate = Color(1.25, 1.25, 1.25, 1.0)
+	hovered.emit(self)
+
+
+func _on_mouse_exited() -> void:
+	self_modulate = Color.WHITE
+	unhovered.emit(self)

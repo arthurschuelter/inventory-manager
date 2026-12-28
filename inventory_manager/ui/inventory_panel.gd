@@ -1,23 +1,32 @@
 class_name InventoryPanel
-extends VBoxContainer
+extends Control
 ## Optional UI view for an [InventoryManager]. Owns no inventory state: it
 ## listens to the manager's [signal InventoryManager.inventory_changed] signal
-## and rebuilds its slots from the manager.
+## and rebuilds a grid of slots from the manager. Hovering a slot shows a
+## description box with the item's name and description.
 
 ## Scene used for each stack slot. Must have a script extending [InventorySlot]
-## with a [code]setup(item, quantity)[/code] method.
+## with a [code]setup(item, quantity)[/code] method and hover signals.
 @export var slot_scene: PackedScene
+## Number of columns in the slot grid.
+@export_range(1, 20) var columns: int = 5
 
-@onready var slots_container: VBoxContainer = $Slots
-@onready var sort_button: Button = $SortButton
+@onready var slots_container: GridContainer = $Content/Layout/Slots
+@onready var sort_button: Button = $Content/Layout/SortButton
+@onready var description_box: PanelContainer = $DescriptionBox
+@onready var description_margin: MarginContainer = $DescriptionBox/Margin
+@onready var description_name: Label = $DescriptionBox/Margin/Layout/NameLabel
+@onready var description_text: Label = $DescriptionBox/Margin/Layout/DescriptionLabel
 
 ## The manager currently bound to this panel, if any.
 var manager: InventoryManager = null
 
 
 func _ready() -> void:
-	if sort_button != null:
-		sort_button.pressed.connect(_on_sort_pressed)
+	slots_container.columns = columns
+	sort_button.pressed.connect(_on_sort_pressed)
+	visibility_changed.connect(_on_visibility_changed)
+	description_box.visible = false
 	refresh()
 
 
@@ -41,23 +50,33 @@ func unbind() -> void:
 	bind(null)
 
 
-## Rebuilds the slot list from [member manager]. Safe to call manually.
+## Rebuilds the slot grid from [member manager]. Safe to call manually.
 func refresh() -> void:
 	if not is_node_ready():
 		return
+	_hide_description()
 	for child in slots_container.get_children():
 		slots_container.remove_child(child)
 		child.queue_free()
 	if manager == null:
 		return
-	for stack in manager.inventory:
-		if stack == null or stack.item == null:
-			continue
+	var slot_count := manager.inventory.size()
+	if manager.max_capacity > 0:
+		slot_count = manager.max_capacity
+	else:
+		slot_count = maxi(slot_count, columns)
+	for i in slot_count:
 		var slot := _create_slot()
 		if slot == null:
 			continue
 		slots_container.add_child(slot)
-		slot.setup(stack.item, stack.quantity)
+		var stack: InvStack = manager.inventory[i] if i < manager.inventory.size() else null
+		if stack != null and stack.item != null:
+			slot.setup(stack.item, stack.quantity)
+		else:
+			slot.setup(null, 0)
+		slot.hovered.connect(_on_slot_hovered)
+		slot.unhovered.connect(_on_slot_unhovered)
 
 
 func _create_slot() -> InventorySlot:
@@ -68,6 +87,62 @@ func _create_slot() -> InventorySlot:
 		push_warning("InventoryPanel: slot_scene root must use an InventorySlot script.")
 		return null
 	return slot
+
+
+func _on_slot_hovered(slot: InventorySlot) -> void:
+	if slot.item_data == null:
+		return
+	var box_width := maxf(description_box.custom_minimum_size.x, description_box.size.x)
+	var content_width := _description_content_width(box_width)
+	# Size the labels before setting their text: the autowrapped description
+	# label shapes its text using its current width. While the box is hidden it
+	# has not been laid out yet (width ~0), which would make its minimum height
+	# huge on the first hover.
+	description_name.size.x = content_width
+	description_text.size.x = content_width
+	var title := slot.item_data.display_name
+	if title == "":
+		title = String(slot.item_data.id)
+	description_name.text = title
+	description_text.text = slot.item_data.description
+	description_text.visible = slot.item_data.description != ""
+	description_box.visible = true
+	description_box.reset_size()
+	_position_description_box(slot, description_box.get_combined_minimum_size())
+
+
+func _description_content_width(box_width: float) -> float:
+	var content_width := box_width
+	var style := description_box.get_theme_stylebox("panel")
+	if style != null:
+		content_width -= style.get_margin(SIDE_LEFT) + style.get_margin(SIDE_RIGHT)
+	if description_margin != null:
+		content_width -= description_margin.get_theme_constant("margin_left")
+		content_width -= description_margin.get_theme_constant("margin_right")
+	return maxf(content_width, 1.0)
+
+
+func _position_description_box(slot: InventorySlot, box_size: Vector2) -> void:
+	var slot_rect := slot.get_global_rect()
+	var viewport_size := get_viewport_rect().size
+	var pos := Vector2(slot_rect.position.x - box_size.x - 4.0, slot_rect.position.y)
+	pos.x = clampf(pos.x, 0.0, maxf(0.0, viewport_size.x - box_size.x))
+	pos.y = clampf(pos.y, 0.0, maxf(0.0, viewport_size.y - box_size.y))
+	description_box.global_position = pos
+
+
+func _on_slot_unhovered(_slot: InventorySlot) -> void:
+	_hide_description()
+
+
+func _hide_description() -> void:
+	if description_box != null:
+		description_box.visible = false
+
+
+func _on_visibility_changed() -> void:
+	if not visible:
+		_hide_description()
 
 
 func _on_sort_pressed() -> void:

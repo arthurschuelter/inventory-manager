@@ -3,13 +3,45 @@
 [ext_resource type="Script" path="res://inventory_manager/ui/inventory_slot.gd" id="1_slot"]
 
 [node name="InventorySlot" type="PanelContainer"]
-custom_minimum_size = Vector2(0, 16)
+custom_minimum_size = Vector2(24, 24)
 size_flags_horizontal = 4
+size_flags_vertical = 4
+mouse_filter = 0
 script = ExtResource("1_slot")
 
-[node name="ItemLabel" type="Label" parent="."]
-custom_minimum_size = Vector2(80, 0)
+[node name="Content" type="Control" parent="."]
 layout_mode = 2
-text = "description"
-horizontal_alignment = 1
-vertical_alignment = 1
+mouse_filter = 2
+
+[node name="Icon" type="TextureRect" parent="Content"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 3.0
+offset_top = 3.0
+offset_right = -3.0
+offset_bottom = -3.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture_filter = 1
+expand_mode = 1
+stretch_mode = 5
+
+[node name="QuantityLabel" type="Label" parent="Content"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 1
+theme_override_font_sizes/font_size = 6
+text = "1"
+horizontal_alignment = 2
+vertical_alignment = 2
