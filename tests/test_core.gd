@@ -14,6 +14,8 @@ func run(t) -> void:
 	_test_sort(t)
 	_test_signals(t)
 	_test_serialization(t)
+	_test_file_persistence(t)
+	_test_item_database(t)
 	_test_clear(t)
 	_test_item_matching(t)
 
@@ -354,6 +356,104 @@ func _test_serialization(t) -> void:
 	}, {&"potion": potion, &"coin": coin})
 	t.check_eq(collided.inventory[0].item, potion, "first colliding entry keeps slot")
 	t.check_eq(collided.inventory[1].item, coin, "second colliding entry moves to free slot")
+
+
+func _test_file_persistence(t) -> void:
+	var path := "user://test_core_inventory.json"
+	var potion := _make_item(&"potion", "Potion", 3)
+	var coin := _make_item(&"coin", "Coin", 100)
+	var inv := InventoryManager.new()
+	inv.max_capacity = 6
+	inv.add_item(potion, 2)
+	inv.add_item(coin, 42)
+	inv.move_item(1, 4)
+
+	t.check_eq(inv.save_to_file(path), OK, "save_to_file succeeds")
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	t.check(parsed is Dictionary and parsed.has("stacks"), "save file is JSON from to_dict")
+
+	var loaded := InventoryManager.new()
+	t.check_eq(loaded.load_from_file(path, {&"potion": potion, &"coin": coin}), OK, "load_from_file succeeds")
+	t.check_eq(loaded.max_capacity, 6, "file round trip keeps max_capacity")
+	t.check_eq(loaded.inventory.size(), 5, "file round trip keeps slot gaps")
+	t.check(loaded.inventory[0].item == potion and loaded.inventory[0].quantity == 2, "file round trip keeps slot 0")
+	t.check(loaded.inventory[4].item == coin and loaded.inventory[4].quantity == 42, "file round trip keeps slot 4")
+	t.check_eq(typeof(loaded.inventory[4].quantity), TYPE_INT, "JSON numbers load back as ints")
+
+	t.check_eq(loaded.load_from_file("user://missing_inventory.json"), ERR_FILE_NOT_FOUND, "missing save returns ERR_FILE_NOT_FOUND")
+	t.check_eq(loaded.inventory.size(), 5, "failed load leaves the inventory unchanged")
+
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string("{ not json")
+	file.close()
+	t.check_eq(loaded.load_from_file(path), ERR_PARSE_ERROR, "malformed save returns ERR_PARSE_ERROR")
+	file = FileAccess.open(path, FileAccess.WRITE)
+	file.store_string("[1, 2]")
+	file.close()
+	t.check_eq(loaded.load_from_file(path), ERR_INVALID_DATA, "non-object save returns ERR_INVALID_DATA")
+	t.check_eq(loaded.inventory.size(), 5, "rejected saves leave the inventory unchanged")
+	DirAccess.remove_absolute(path)
+
+
+func _test_item_database(t) -> void:
+	var db := InvItemDatabase.new()
+	var added := db.load_dict({
+		"items": [
+			{
+				"id": "sword",
+				"display_name": "Sword",
+				"description": "Sharp.",
+				"icon": "res://icon.svg",
+				"icon_region": [0, 0, 16, 16],
+				"max_stack": 1,
+				"equipable": true,
+			},
+			{"id": "gem", "max_stack": 50.0, "icon": "res://icon.svg"},
+			{"display_name": "No id"},
+			{"id": "sword", "display_name": "Duplicate"},
+			"not an object",
+		],
+	})
+	t.check_eq(added, 2, "load_dict adds only valid, unique entries")
+	t.check_eq(db.get_ids().size(), 2, "database holds two items")
+	var sword := db.get_item(&"sword")
+	t.check(sword != null and sword.display_name == "Sword", "first definition of a duplicate id wins")
+	t.check(sword.equipable and not sword.usable, "flags load with defaults for missing ones")
+	t.check(sword.icon is AtlasTexture, "icon_region builds an AtlasTexture")
+	if sword.icon is AtlasTexture:
+		t.check_eq((sword.icon as AtlasTexture).region, Rect2(0, 0, 16, 16), "atlas region matches")
+	var gem := db.get_item(&"gem")
+	t.check_eq(gem.max_stack, 50, "max_stack loads as int")
+	t.check(gem.icon is Texture2D and not gem.icon is AtlasTexture, "icon without region loads directly")
+	t.check_eq(gem.display_name, "", "missing fields keep defaults")
+	t.check(db.get_item(&"missing") == null, "unknown id returns null")
+	t.check(not db.add_item(_make_item(&"gem")), "add_item rejects taken ids")
+	t.check(db.add_item(_make_item(&"rope")), "add_item registers new ids")
+
+	var inv := InventoryManager.new()
+	inv.from_dict({"stacks": [{"id": "gem", "quantity": 3, "slot": 1}]}, db.items)
+	t.check(inv.inventory[1].item == gem, "database items plug into from_dict")
+
+	var path := "user://test_item_database.json"
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(JSON.stringify({"items": [{"id": "shell"}]}))
+	file.close()
+	var from_file := InvItemDatabase.new()
+	t.check_eq(from_file.load_file(path), OK, "load_file succeeds")
+	t.check(from_file.has_item(&"shell"), "load_file registers items")
+	t.check_eq(from_file.load_file("user://missing_items.json"), ERR_FILE_NOT_FOUND, "missing database file errors")
+	file = FileAccess.open(path, FileAccess.WRITE)
+	file.store_string("{ broken")
+	file.close()
+	t.check_eq(from_file.load_file(path), ERR_PARSE_ERROR, "malformed database file errors")
+	t.check_eq(from_file.get_ids().size(), 1, "failed load adds nothing")
+	DirAccess.remove_absolute(path)
+
+	var res_db := InvItemDatabase.new()
+	t.check_eq(res_db.load_dict({"items": [{"id": "rel", "icon": "icon.svg"}]}, "res://"), 1, "relative icon entry loads")
+	t.check(res_db.get_item(&"rel").icon != null, "relative icon resolves against base_dir")
+	db.clear()
+	t.check(db.get_ids().is_empty(), "clear empties the database")
 
 
 func _test_clear(t) -> void:

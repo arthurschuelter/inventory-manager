@@ -1,15 +1,80 @@
 extends RefCounted
-## Demo tests for WASD input actions, player movement, and dropped pickups.
+## Demo tests for WASD input actions, player movement, dropped pickups, the
+## JSON item database, and inventory autosave.
 
 const PLAYER_SCENE := "res://demo/scenes/player.tscn"
 const MAIN_SCENE := "res://demo/scenes/main.tscn"
+const TEST_SAVE_PATH := "user://test_demo_inventory.json"
 
 
 func run(t) -> void:
 	await t.process_frame
 	await _test_input_actions(t)
 	await _test_player_movement(t)
+	await _test_item_database(t)
 	await _test_drop_spawns_at_player(t)
+	await _test_save_and_load(t)
+
+
+## Instances the main scene with saving redirected to [constant TEST_SAVE_PATH]
+## so tests never touch the player's real save.
+func _spawn_main(t) -> Node:
+	var main = load(MAIN_SCENE).instantiate()
+	main.save_path = TEST_SAVE_PATH
+	t.root.add_child(main)
+	await t.process_frame
+	return main
+
+
+func _test_item_database(t) -> void:
+	var db := InvItemDatabase.new()
+	t.check_eq(db.load_file("res://demo/data/items.json"), OK, "demo item database loads")
+	var potion := db.get_item(&"potion")
+	var coin := db.get_item(&"coin")
+	t.check(potion != null and coin != null, "demo database defines potion and coin")
+	if potion != null:
+		t.check_eq(potion.max_stack, 10, "potion max_stack from data file")
+		t.check(potion.usable, "potion is usable")
+		t.check(potion.icon is AtlasTexture, "potion icon is an atlas region")
+	if coin != null:
+		t.check_eq(coin.max_stack, 100, "coin max_stack from data file")
+		t.check(not coin.usable, "coin is not usable")
+
+	DirAccess.remove_absolute(TEST_SAVE_PATH)
+	var main = await _spawn_main(t)
+	for child in main.get_children():
+		if child is ItemPickup:
+			var pickup := child as ItemPickup
+			t.check(pickup.data != null and pickup.data.id == pickup.item_id, "%s resolves its item from the database" % pickup.name)
+			t.check(pickup.data == main.item_database.get_item(pickup.item_id), "%s shares the database item" % pickup.name)
+	main.queue_free()
+	await t.process_frame
+
+
+func _test_save_and_load(t) -> void:
+	DirAccess.remove_absolute(TEST_SAVE_PATH)
+	var main = await _spawn_main(t)
+	var potion: InvItemData = main.item_database.get_item(&"potion")
+	var coin: InvItemData = main.item_database.get_item(&"coin")
+	t.check(not FileAccess.file_exists(TEST_SAVE_PATH), "no save is written before the inventory changes")
+	main.player.inventory_manager.add_item(potion, 4)
+	main.player.inventory_manager.add_item(coin, 7)
+	main.player.inventory_manager.move_item(1, 5)
+	t.check(FileAccess.file_exists(TEST_SAVE_PATH), "inventory changes autosave")
+	main.queue_free()
+	await t.process_frame
+
+	var reloaded = await _spawn_main(t)
+	var inventory: InventoryManager = reloaded.player.inventory_manager
+	# Each scene loads its own database, so items match by id, not instance.
+	t.check_eq(inventory.count_item(potion), 4, "reloaded scene restores potions")
+	t.check_eq(inventory.count_item(coin), 7, "reloaded scene restores coins")
+	t.check(inventory.inventory.size() == 6 and inventory.inventory[5] != null and inventory.inventory[5].item.id == &"coin", "reloaded scene restores slot positions")
+	t.check(inventory.inventory[0].item == reloaded.item_database.get_item(&"potion"), "restored stacks use the new scene's database items")
+	t.check_eq(inventory.max_capacity, 32, "reloaded scene keeps capacity")
+	reloaded.queue_free()
+	await t.process_frame
+	DirAccess.remove_absolute(TEST_SAVE_PATH)
 
 
 func _test_input_actions(t) -> void:
@@ -64,9 +129,8 @@ func _test_player_movement(t) -> void:
 
 
 func _test_drop_spawns_at_player(t) -> void:
-	var main = load(MAIN_SCENE).instantiate()
-	t.root.add_child(main)
-	await t.process_frame
+	DirAccess.remove_absolute(TEST_SAVE_PATH)
+	var main = await _spawn_main(t)
 
 	var original_pickups: Array = []
 	for child in main.get_children():
@@ -78,7 +142,7 @@ func _test_drop_spawns_at_player(t) -> void:
 	for pickup: ItemPickup in original_pickups:
 		t.check(pickup.get_index() < player.get_index(), "%s draws below the player" % pickup.name)
 	player.position = Vector2(42.0, 84.0)
-	var potion: InvItemData = load("res://demo/items/potion.tres")
+	var potion: InvItemData = main.item_database.get_item(&"potion")
 	player.inventory_manager.add_item(potion, 3)
 	await t.process_frame
 
@@ -101,3 +165,4 @@ func _test_drop_spawns_at_player(t) -> void:
 
 	main.queue_free()
 	await t.process_frame
+	DirAccess.remove_absolute(TEST_SAVE_PATH)
