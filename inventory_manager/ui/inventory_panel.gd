@@ -11,12 +11,19 @@ extends Control
 ## Number of columns in the slot grid.
 @export_range(1, 20) var columns: int = 8
 
+## Grid container holding the generated slot instances.
 @onready var slots_container: GridContainer = $Content/Layout/Column/Slots
+## Button that calls [method InventoryManager.sort_inventory] on the bound manager.
 @onready var sort_button: Button = $Content/Layout/Column/Actions/SortButton
+## Trash drop target that removes the dragged stack from the bound manager.
 @onready var trash_slot: InventoryTrashSlot = $Content/Layout/Column/Actions/TrashSlot
+## Floating panel that displays details for the hovered item.
 @onready var description_box: PanelContainer = $DescriptionBox
+## Margin container inside the description box.
 @onready var description_margin: MarginContainer = $DescriptionBox/Margin
+## Label showing the hovered item's name.
 @onready var description_name: Label = $DescriptionBox/Margin/Layout/NameLabel
+## Label showing the hovered item's description.
 @onready var description_text: Label = $DescriptionBox/Margin/Layout/DescriptionLabel
 
 ## The manager currently bound to this panel, if any.

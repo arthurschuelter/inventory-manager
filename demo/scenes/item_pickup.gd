@@ -2,6 +2,7 @@ extends Area2D
 class_name ItemPickup
 ## World pickup that references an [InvItemData] resource.
 
+## Item definition collected when the player picks this pickup up.
 @export var data: InvItemData
 
 

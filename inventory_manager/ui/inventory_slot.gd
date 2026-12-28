@@ -4,13 +4,20 @@ extends PanelContainer
 ## emits hover signals so an [InventoryPanel] can show item details. Supports
 ## drag-and-drop between slots.
 
+## Emitted when the mouse enters this slot, with [param slot] set to this slot.
 signal hovered(slot: InventorySlot)
+## Emitted when the mouse leaves this slot, with [param slot] set to this slot.
 signal unhovered(slot: InventorySlot)
+## Emitted when a slot is dropped onto this one, giving the source
+## [param from_index] and this slot's [param to_index].
 signal dropped(from_index: int, to_index: int)
 
+## Texture rect displaying the item icon.
 @onready var icon_rect: TextureRect = $Content/Icon
+## Label displaying the stack quantity.
 @onready var quantity_label: Label = $Content/QuantityLabel
 
+## Item displayed by this slot, or null when the slot is empty.
 var item_data: InvItemData = null
 ## Position of this slot in the inventory grid. Assigned by the panel.
 var slot_index: int = -1

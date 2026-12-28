@@ -4,10 +4,15 @@ extends Resource
 ## change. Slots may be empty (`null` entries in [member inventory]), which
 ## allows moving/swapping items between arbitrary grid slots.
 
+## Emitted after [param quantity] of [param item] has been added.
 signal item_added(item: InvItemData, quantity: int)
+## Emitted after [param quantity] of [param item] has been removed.
 signal item_removed(item: InvItemData, quantity: int)
+## Emitted after a stack is moved from [param from_index] to [param to_index].
 signal item_moved(from_index: int, to_index: int)
+## Emitted after [method sort_inventory] reorders the inventory.
 signal inventory_sorted
+## Emitted after any change to [member inventory].
 signal inventory_changed
 
 ## Maximum number of occupied slots. Values <= 0 mean unlimited.

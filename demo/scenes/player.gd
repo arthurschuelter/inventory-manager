@@ -1,11 +1,18 @@
 extends CharacterBody2D
 class_name Player
+## Demo player that moves, animates, collects pickups into its inventory, and
+## wraps around the edges of the 320x180 playfield.
 
+## Animated sprite used for directional movement and idle animations.
 @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
 
+## Movement speed in pixels per second.
 const SPEED = 64.0
+## Inventory owned by the player, bound to the demo pause menu UI.
 var inventory_manager: InventoryManager = InventoryManager.new()
+## Last non-zero movement direction used to choose the idle animation.
 var last_input = Vector2.DOWN
+## Pickup currently overlapping the player, or null when none is in range.
 var item: ItemPickup = null
 
 
@@ -22,6 +29,8 @@ func _physics_process(_delta: float) -> void:
 	handle_animation(direction)
 
 
+## Applies horizontal input velocity in [param direction] using [constant SPEED]
+## and wraps the player across the playfield edges.
 func handle_movement(direction: Vector2) -> void:
 	velocity.x = direction.x * SPEED
 	velocity.y = direction.y * SPEED
@@ -36,6 +45,7 @@ func handle_movement(direction: Vector2) -> void:
 		position.y += 180
 
 
+## Plays the walking or idle animation matching [param direction].
 func handle_animation(direction: Vector2) -> void:
 	match direction:
 		Vector2(1, 0):
@@ -62,6 +72,7 @@ func handle_animation(direction: Vector2) -> void:
 					sprite.play("idle_left")
 
 
+## Adds the overlapping pickup's item to the player's inventory, if any.
 func pickup() -> void:
 	if item == null:
 		return
@@ -70,5 +81,6 @@ func pickup() -> void:
 	inventory_manager.add_item(item.data)
 
 
+## Records [param _item] as the pickup currently overlapping the player.
 func set_item(_item: ItemPickup) -> void:
 	item = _item
