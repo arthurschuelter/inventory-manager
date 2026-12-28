@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://inventory_manager/ui/inventory_panel.gd" id="1_panel"]
 [ext_resource type="PackedScene" path="res://inventory_manager/ui/inventory_slot.tscn" id="2_slot"]
 [ext_resource type="Script" path="res://inventory_manager/ui/inventory_trash_slot.gd" id="3_trash"]
+[ext_resource type="Script" path="res://inventory_manager/ui/inventory_drop_slot.gd" id="4_drop"]
 
 [node name="InventoryPanel" type="Control"]
 layout_mode = 3
@@ -65,6 +66,33 @@ text = "Sort"
 layout_mode = 2
 size_flags_horizontal = 3
 mouse_filter = 2
+
+[node name="DropSlot" type="PanelContainer" parent="Content/Layout/Column/Actions"]
+custom_minimum_size = Vector2(24, 24)
+layout_mode = 2
+size_flags_horizontal = 0
+size_flags_vertical = 4
+mouse_filter = 0
+script = ExtResource("4_drop")
+
+[node name="Content" type="Control" parent="Content/Layout/Column/Actions/DropSlot"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Label" type="Label" parent="Content/Layout/Column/Actions/DropSlot/Content"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.75, 1, 0.8, 1)
+theme_override_font_sizes/font_size = 6
+text = "Drop"
+horizontal_alignment = 1
+vertical_alignment = 1
+clip_text = true
 
 [node name="TrashSlot" type="PanelContainer" parent="Content/Layout/Column/Actions"]
 custom_minimum_size = Vector2(24, 24)

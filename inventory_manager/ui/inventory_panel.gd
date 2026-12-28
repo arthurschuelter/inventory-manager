@@ -1,5 +1,10 @@
 class_name InventoryPanel
 extends Control
+## Emitted when a stack is dropped onto the Drop slot or dropped from the held
+## stack, giving the [param item] and [param quantity] for the host to spawn in
+## the world.
+signal item_dropped(item: InvItemData, quantity: int)
+
 ## Optional UI view for an [InventoryManager]. Owns no inventory state: it
 ## listens to the manager's [signal InventoryManager.inventory_changed] signal
 ## and rebuilds a grid of slots from the manager. Hovering a slot shows a
@@ -23,6 +28,8 @@ extends Control
 @onready var slots_container: GridContainer = $Content/Layout/Column/Slots
 ## Button that calls [method InventoryManager.sort_inventory] on the bound manager.
 @onready var sort_button: Button = $Content/Layout/Column/Actions/SortButton
+## Drop target that removes the dragged/held stack and emits [signal item_dropped].
+@onready var drop_slot: InventoryDropSlot = $Content/Layout/Column/Actions/DropSlot
 ## Trash drop target that removes the dragged or held stack from the bound manager.
 @onready var trash_slot: InventoryTrashSlot = $Content/Layout/Column/Actions/TrashSlot
 ## Floating panel that displays details for the hovered item.
@@ -49,6 +56,8 @@ var held_preview: Control = null
 func _ready() -> void:
 	slots_container.columns = columns
 	sort_button.pressed.connect(_on_sort_pressed)
+	drop_slot.item_dropped.connect(_on_drop_slot_dropped)
+	drop_slot.clicked.connect(_on_drop_slot_clicked)
 	trash_slot.item_dropped.connect(_on_trash_dropped)
 	trash_slot.clicked.connect(_on_trash_clicked)
 	visibility_changed.connect(_on_visibility_changed)
@@ -151,6 +160,9 @@ func _input(event: InputEvent) -> void:
 
 
 func _is_over_action_area(viewport_position: Vector2) -> bool:
+	if drop_slot != null and drop_slot.is_visible_in_tree():
+		if drop_slot.get_global_rect().has_point(viewport_position):
+			return true
 	if trash_slot != null and trash_slot.is_visible_in_tree():
 		if trash_slot.get_global_rect().has_point(viewport_position):
 			return true
@@ -390,6 +402,30 @@ func _clear_held() -> void:
 func _on_slot_dropped(from_index: int, to_index: int) -> void:
 	if manager != null:
 		manager.move_item(from_index, to_index)
+
+
+func _on_drop_slot_dropped(from_index: int) -> void:
+	_drop_slot_to_world(from_index)
+
+
+func _on_drop_slot_clicked() -> void:
+	if not has_held_stack():
+		return
+	var item := held_stack.item
+	var quantity := held_stack.quantity
+	_clear_held()
+	item_dropped.emit(item, quantity)
+
+
+func _drop_slot_to_world(index: int) -> void:
+	if manager == null or index < 0 or index >= manager.inventory.size():
+		return
+	var stack: InvStack = manager.inventory[index]
+	if stack == null or stack.item == null or stack.quantity <= 0:
+		return
+	var taken := manager.take_from_slot(index, stack.quantity)
+	if taken != null:
+		item_dropped.emit(taken.item, taken.quantity)
 
 
 func _on_trash_dropped(from_index: int) -> void:

@@ -14,6 +14,7 @@ func run(t) -> void:
 	await _test_ctrl_click_empty_keeps_holding(t)
 	await _test_click_merge_and_swap(t)
 	await _test_click_trash_and_cancel(t)
+	await _test_drop_slot(t)
 	await _test_tooltip(t)
 	await _test_tooltip_disabled_while_holding(t)
 
@@ -487,6 +488,51 @@ func _test_click_trash_and_cancel(t) -> void:
 	t.check_eq(inv.count_item(coin), 4, "hidden panel returns held stack to inventory")
 	panel.visible = true
 	await t.process_frame
+
+	panel.queue_free()
+	await t.process_frame
+
+
+func _test_drop_slot(t) -> void:
+	var potion := _make_item(&"potion", "Potion", 5)
+	var inv := InventoryManager.new()
+	inv.max_capacity = 4
+	inv.add_to_slot(0, potion, 3)
+
+	var panel := _make_panel(t)
+	panel.bind(inv)
+	await t.process_frame
+
+	t.check(panel.drop_slot != null, "panel has a drop slot")
+	t.check_eq(panel.drop_slot.get_index(), panel.trash_slot.get_index() - 1, "drop slot sits left of trash slot")
+	t.check_eq(panel.drop_slot.custom_minimum_size, Vector2(24.0, 24.0), "drop slot matches trash size")
+	t.check(panel.drop_slot.position.x < panel.trash_slot.position.x, "drop slot is left of trash horizontally")
+
+	var dropped: Array = []
+	panel.item_dropped.connect(func(item: InvItemData, quantity: int) -> void:
+		dropped.append([item, quantity])
+	)
+	t.check(panel.drop_slot._can_drop_data(Vector2.ZERO, {"type": "inventory_slot", "from_index": 0}), "drop slot accepts inventory drag")
+	t.check(not panel.drop_slot._can_drop_data(Vector2.ZERO, {"type": "other"}), "drop slot rejects unrelated drag")
+	t.check(not panel.drop_slot._can_drop_data(Vector2.ZERO, {"type": "inventory_slot", "from_index": -1}), "drop slot rejects invalid index")
+	panel.drop_slot._drop_data(Vector2.ZERO, {"type": "inventory_slot", "from_index": 0})
+	await t.process_frame
+	t.check_eq(dropped.size(), 1, "dragging stack to drop slot emits item_dropped")
+	t.check(dropped[0][0] == potion and dropped[0][1] == 3, "item_dropped reports stack item and quantity")
+	t.check(not inv.has_item(potion), "dropped stack removed from inventory")
+	t.check(panel.slots_container.get_child(0).item_data == null, "dropped slot clears in UI")
+
+	inv.add_to_slot(1, potion, 2)
+	await t.process_frame
+	_left_click(panel.slots_container.get_child(1) as InventorySlot)
+	await t.process_frame
+	panel.drop_slot.clicked.emit()
+	await t.process_frame
+	t.check(not panel.has_held_stack(), "drop slot click clears held stack")
+	t.check(panel.held_preview == null, "drop slot click removes held preview")
+	t.check_eq(dropped.size(), 2, "drop slot click emits item_dropped")
+	t.check(dropped[1][0] == potion and dropped[1][1] == 2, "click-drop reports held stack")
+	t.check(not inv.has_item(potion), "click-dropped stack removed from inventory")
 
 	panel.queue_free()
 	await t.process_frame
