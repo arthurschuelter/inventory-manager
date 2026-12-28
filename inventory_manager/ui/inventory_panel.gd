@@ -9,10 +9,10 @@ extends Control
 ## with a [code]setup(item, quantity)[/code] method and hover signals.
 @export var slot_scene: PackedScene
 ## Number of columns in the slot grid.
-@export_range(1, 20) var columns: int = 5
+@export_range(1, 20) var columns: int = 8
 
-@onready var slots_container: GridContainer = $Content/Layout/Slots
-@onready var sort_button: Button = $Content/Layout/SortButton
+@onready var slots_container: GridContainer = $Content/Layout/Column/Slots
+@onready var sort_button: Button = $Content/Layout/Column/SortButton
 @onready var description_box: PanelContainer = $DescriptionBox
 @onready var description_margin: MarginContainer = $DescriptionBox/Margin
 @onready var description_name: Label = $DescriptionBox/Margin/Layout/NameLabel
@@ -70,6 +70,7 @@ func refresh() -> void:
 		if slot == null:
 			continue
 		slots_container.add_child(slot)
+		slot.slot_index = i
 		var stack: InvStack = manager.inventory[i] if i < manager.inventory.size() else null
 		if stack != null and stack.item != null:
 			slot.setup(stack.item, stack.quantity)
@@ -77,6 +78,7 @@ func refresh() -> void:
 			slot.setup(null, 0)
 		slot.hovered.connect(_on_slot_hovered)
 		slot.unhovered.connect(_on_slot_unhovered)
+		slot.dropped.connect(_on_slot_dropped)
 
 
 func _create_slot() -> InventorySlot:
@@ -108,7 +110,7 @@ func _on_slot_hovered(slot: InventorySlot) -> void:
 	description_text.visible = slot.item_data.description != ""
 	description_box.visible = true
 	description_box.reset_size()
-	_position_description_box(slot, description_box.get_combined_minimum_size())
+	_update_description_position()
 
 
 func _description_content_width(box_width: float) -> float:
@@ -122,17 +124,33 @@ func _description_content_width(box_width: float) -> float:
 	return maxf(content_width, 1.0)
 
 
-func _position_description_box(slot: InventorySlot, box_size: Vector2) -> void:
-	var slot_rect := slot.get_global_rect()
+func _process(_delta: float) -> void:
+	if description_box != null and description_box.visible:
+		_update_description_position()
+
+
+func _update_description_position() -> void:
+	_position_description_at(get_global_mouse_position())
+
+
+func _position_description_at(cursor_position: Vector2) -> void:
 	var viewport_size := get_viewport_rect().size
-	var pos := Vector2(slot_rect.position.x - box_size.x - 4.0, slot_rect.position.y)
-	pos.x = clampf(pos.x, 0.0, maxf(0.0, viewport_size.x - box_size.x))
-	pos.y = clampf(pos.y, 0.0, maxf(0.0, viewport_size.y - box_size.y))
+	var box_size := description_box.size
+	var offset_position := cursor_position + Vector2(4.0, 4.0)
+	var pos := Vector2(
+		clampf(offset_position.x, 0.0, maxf(0.0, viewport_size.x - box_size.x)),
+		clampf(offset_position.y, 0.0, maxf(0.0, viewport_size.y - box_size.y))
+	)
 	description_box.global_position = pos
 
 
 func _on_slot_unhovered(_slot: InventorySlot) -> void:
 	_hide_description()
+
+
+func _on_slot_dropped(from_index: int, to_index: int) -> void:
+	if manager != null:
+		manager.move_item(from_index, to_index)
 
 
 func _hide_description() -> void:

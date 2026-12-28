@@ -3,16 +3,10 @@ class_name Player
 
 @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
 
-@export var inventory_capacity: int = 5
-
 const SPEED = 64.0
 var inventory_manager: InventoryManager = InventoryManager.new()
 var last_input = Vector2.DOWN
 var item: ItemPickup = null
-
-
-func _ready() -> void:
-	inventory_manager.max_capacity = inventory_capacity
 
 
 func _physics_process(_delta: float) -> void:

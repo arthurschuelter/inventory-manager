@@ -1,10 +1,14 @@
 extends Node2D
 
+## Total inventory slots (4 rows x 8 columns in the demo panel).
+@export var max_capacity: int = 32
+
 @onready var player: Player = $Player
 @onready var pause_menu: PauseMenu = $UI/PauseMenu
 
 
 func _ready() -> void:
+	player.inventory_manager.max_capacity = max_capacity
 	pause_menu.bind_inventory(player.inventory_manager)
 
 

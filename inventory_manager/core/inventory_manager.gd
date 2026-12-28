@@ -1,5 +1,8 @@
 class_name InventoryManager
 extends Resource
+## Stores stacks of [InvItemData] in numbered slots and emits signals on every
+## change. Slots may be empty (`null` entries in [member inventory]), which
+## allows moving/swapping items between arbitrary grid slots.
 
 signal item_added(item: InvItemData, quantity: int)
 signal item_removed(item: InvItemData, quantity: int)
@@ -7,8 +10,14 @@ signal item_moved(from_index: int, to_index: int)
 signal inventory_sorted
 signal inventory_changed
 
+## Maximum number of occupied slots. Values <= 0 mean unlimited.
 @export var max_capacity: int = 0
+
+## Slot contents, indexed by slot position. Entries can be null for empty
+## slots. Treat as read-only; mutate through this class's methods so signals
+## are emitted.
 var inventory: Array[InvStack] = []
+
 
 ## Returns true if [param quantity] of [param item] can be added, taking
 ## stacking and [member max_capacity] into account.
@@ -20,7 +29,7 @@ func can_add(item: InvItemData, quantity: int = 1) -> bool:
 
 	var remaining := quantity
 	for stack in inventory:
-		if not _same_item(stack.item, item):
+		if not _is_occupied(stack) or not _same_item(stack.item, item):
 			continue
 		remaining -= maxi(0, item.max_stack - stack.quantity)
 		if remaining <= 0:
@@ -29,15 +38,15 @@ func can_add(item: InvItemData, quantity: int = 1) -> bool:
 	if max_capacity <= 0:
 		return true
 
-	var free_slots := max_capacity - inventory.size()
+	var free_slots := max_capacity - _occupied_count()
 	if free_slots <= 0:
 		return false
 	var needed_slots := ceili(float(remaining) / float(item.max_stack))
 	return needed_slots <= free_slots
 
 
-## Adds [param quantity] of [param item], filling existing stacks first.
-## Returns false if the entire quantity does not fit.
+## Adds [param quantity] of [param item], filling existing stacks first and
+## then empty slots. Returns false if the entire quantity does not fit.
 func add_item(item: InvItemData, quantity: int = 1) -> bool:
 	if not can_add(item, quantity):
 		return false
@@ -46,7 +55,7 @@ func add_item(item: InvItemData, quantity: int = 1) -> bool:
 	for stack in inventory:
 		if remaining <= 0:
 			break
-		if not _same_item(stack.item, item):
+		if not _is_occupied(stack) or not _same_item(stack.item, item):
 			continue
 		var room := item.max_stack - stack.quantity
 		if room <= 0:
@@ -57,7 +66,12 @@ func add_item(item: InvItemData, quantity: int = 1) -> bool:
 
 	while remaining > 0:
 		var added := mini(item.max_stack, remaining)
-		inventory.append(InvStack.new(item, added))
+		var new_stack := InvStack.new(item, added)
+		var empty_index := _find_empty_slot()
+		if empty_index >= 0:
+			inventory[empty_index] = new_stack
+		else:
+			inventory.append(new_stack)
 		remaining -= added
 
 	item_added.emit(item, quantity)
@@ -76,42 +90,62 @@ func remove_item(item: InvItemData, quantity: int = 1) -> bool:
 	for i in range(inventory.size() - 1, -1, -1):
 		if remaining <= 0:
 			break
-		var stack := inventory[i]
-		if not _same_item(stack.item, item):
+		var stack: InvStack = inventory[i]
+		if not _is_occupied(stack) or not _same_item(stack.item, item):
 			continue
 		var removed := mini(stack.quantity, remaining)
 		stack.quantity -= removed
 		remaining -= removed
 		if stack.quantity <= 0:
-			inventory.remove_at(i)
+			inventory[i] = null
 
+	_trim_trailing_empty()
 	item_removed.emit(item, quantity)
 	inventory_changed.emit()
 	return true
 
 
-## Moves the stack at [param from_index] to [param to_index].
-## Returns false if either index is out of bounds.
+## Moves the stack at [param from_index] to [param to_index]. If the target
+## slot is occupied, the two stacks swap places. Empty slots are preserved so
+## items can be arranged anywhere in the grid. Returns false if [param from_index]
+## is empty/invalid or [param to_index] is out of bounds.
 func move_item(from_index: int, to_index: int) -> bool:
 	if from_index < 0 or from_index >= inventory.size():
 		return false
-	if to_index < 0 or to_index >= inventory.size():
+	if not _is_occupied(inventory[from_index]):
+		return false
+	if to_index < 0:
+		return false
+	if max_capacity > 0 and to_index >= max_capacity:
 		return false
 	if from_index == to_index:
 		return true
 
-	var stack: InvStack = inventory.pop_at(from_index)
-	inventory.insert(to_index, stack)
+	while inventory.size() <= to_index:
+		inventory.append(null)
+	var stack: InvStack = inventory[from_index]
+	inventory[from_index] = inventory[to_index]
+	inventory[to_index] = stack
+	_trim_trailing_empty()
+
 	item_moved.emit(from_index, to_index)
 	inventory_changed.emit()
 	return true
 
 
-## Sorts stacks by each item's [method InvItemData.get_sort_key].
+## Sorts occupied stacks by each item's [method InvItemData.get_sort_key],
+## compacting them toward slot 0.
 func sort_inventory() -> void:
-	inventory.sort_custom(func(a: InvStack, b: InvStack) -> bool:
+	var stacks: Array[InvStack] = []
+	for stack in inventory:
+		if _is_occupied(stack):
+			stacks.append(stack)
+	stacks.sort_custom(func(a: InvStack, b: InvStack) -> bool:
 		return a.item.get_sort_key() < b.item.get_sort_key()
 	)
+	inventory.clear()
+	for stack in stacks:
+		inventory.append(stack)
 	inventory_sorted.emit()
 	inventory_changed.emit()
 
@@ -124,13 +158,13 @@ func clear() -> void:
 	inventory_changed.emit()
 
 
-## Returns the total quantity of [param item] across all stacks.
+## Returns the total quantity of [param item] across all slots.
 func count_item(item: InvItemData) -> int:
 	if item == null:
 		return 0
 	var total := 0
 	for stack in inventory:
-		if _same_item(stack.item, item):
+		if _is_occupied(stack) and _same_item(stack.item, item):
 			total += stack.quantity
 	return total
 
@@ -141,15 +175,17 @@ func has_item(item: InvItemData) -> bool:
 
 
 ## Serializes the inventory as plain data. Items are stored by [member InvItemData.id]
-## so a matching [InvItemData] can be resolved on load.
+## together with their slot index so gaps survive a save/load round trip.
 func to_dict() -> Dictionary:
 	var stacks: Array[Dictionary] = []
-	for stack in inventory:
-		if stack == null or stack.item == null:
+	for i in inventory.size():
+		var stack: InvStack = inventory[i]
+		if not _is_occupied(stack):
 			continue
 		stacks.append({
 			"id": String(stack.item.id),
 			"quantity": stack.quantity,
+			"slot": i,
 		})
 	return {
 		"max_capacity": max_capacity,
@@ -159,11 +195,13 @@ func to_dict() -> Dictionary:
 
 ## Replaces the inventory from data produced by [method to_dict].
 ## [param item_database] maps item IDs (String or StringName) to [InvItemData].
+## Entries without a [code]slot[/code] key fall back to sequential slots.
 func from_dict(data: Dictionary, item_database: Dictionary = {}) -> void:
 	inventory.clear()
 	max_capacity = int(data.get("max_capacity", max_capacity))
 	var stacks: Variant = data.get("stacks", [])
 	if stacks is Array:
+		var next_slot := 0
 		for entry: Variant in stacks:
 			if not entry is Dictionary:
 				continue
@@ -174,7 +212,25 @@ func from_dict(data: Dictionary, item_database: Dictionary = {}) -> void:
 			var quantity := int(entry.get("quantity", 0))
 			if quantity <= 0:
 				continue
-			inventory.append(InvStack.new(item, mini(quantity, item.max_stack)))
+			var slot := int(entry.get("slot", next_slot))
+			if slot < 0:
+				continue
+			if max_capacity > 0 and slot >= max_capacity:
+				continue
+			while inventory.size() <= slot:
+				inventory.append(null)
+			if _is_occupied(inventory[slot]):
+				var empty_index := _find_empty_slot()
+				if empty_index >= 0:
+					slot = empty_index
+				elif max_capacity <= 0 or inventory.size() < max_capacity:
+					inventory.append(null)
+					slot = inventory.size() - 1
+				else:
+					continue
+			inventory[slot] = InvStack.new(item, mini(quantity, item.max_stack))
+			next_slot = slot + 1
+	_trim_trailing_empty()
 	inventory_changed.emit()
 
 
@@ -186,6 +242,33 @@ func _lookup_item(item_database: Dictionary, id: StringName) -> InvItemData:
 	if item_database.has(String(id)):
 		return item_database[String(id)] as InvItemData
 	return null
+
+
+func _is_occupied(stack: InvStack) -> bool:
+	return stack != null and stack.item != null
+
+
+func _occupied_count() -> int:
+	var count := 0
+	for stack in inventory:
+		if _is_occupied(stack):
+			count += 1
+	return count
+
+
+func _find_empty_slot() -> int:
+	for i in inventory.size():
+		if not _is_occupied(inventory[i]):
+			return i
+	return -1
+
+
+func _trim_trailing_empty() -> void:
+	while not inventory.is_empty():
+		var last: InvStack = inventory.back()
+		if _is_occupied(last):
+			break
+		inventory.pop_back()
 
 
 func _same_item(a: InvItemData, b: InvItemData) -> bool:

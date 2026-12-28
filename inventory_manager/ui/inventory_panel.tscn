@@ -4,12 +4,16 @@
 [ext_resource type="PackedScene" path="res://inventory_manager/ui/inventory_slot.tscn" id="2_slot"]
 
 [node name="InventoryPanel" type="Control"]
-custom_minimum_size = Vector2(140, 0)
 layout_mode = 3
-anchors_preset = 0
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("1_panel")
 slot_scene = ExtResource("2_slot")
+columns = 8
 
 [node name="Content" type="MarginContainer" parent="."]
 layout_mode = 1
@@ -19,7 +23,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-theme_override_constants/margin_left = 4
+theme_override_constants/margin_left = 8
 theme_override_constants/margin_top = 4
 theme_override_constants/margin_right = 4
 theme_override_constants/margin_bottom = 4
@@ -27,28 +31,23 @@ theme_override_constants/margin_bottom = 4
 [node name="Layout" type="VBoxContainer" parent="Content"]
 layout_mode = 2
 mouse_filter = 2
+alignment = 1
 
-[node name="TitleLabel" type="Label" parent="Content/Layout"]
+[node name="Column" type="VBoxContainer" parent="Content/Layout"]
 layout_mode = 2
+size_flags_horizontal = 0
 mouse_filter = 2
-theme_override_font_sizes/font_size = 10
-text = "Inventory"
-horizontal_alignment = 1
+theme_override_constants/separation = 4
 
-[node name="Slots" type="GridContainer" parent="Content/Layout"]
+[node name="Slots" type="GridContainer" parent="Content/Layout/Column"]
 layout_mode = 2
-size_flags_horizontal = 4
+size_flags_horizontal = 0
 mouse_filter = 2
 theme_override_constants/h_separation = 2
 theme_override_constants/v_separation = 2
-columns = 5
+columns = 8
 
-[node name="Spacer" type="Control" parent="Content/Layout"]
-layout_mode = 2
-size_flags_vertical = 3
-mouse_filter = 2
-
-[node name="SortButton" type="Button" parent="Content/Layout"]
+[node name="SortButton" type="Button" parent="Content/Layout/Column"]
 custom_minimum_size = Vector2(40, 15)
 layout_mode = 2
 size_flags_horizontal = 4
