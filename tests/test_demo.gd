@@ -1,13 +1,15 @@
 extends RefCounted
-## Demo tests for WASD input actions and player movement.
+## Demo tests for WASD input actions, player movement, and dropped pickups.
 
 const PLAYER_SCENE := "res://demo/scenes/player.tscn"
+const MAIN_SCENE := "res://demo/scenes/main.tscn"
 
 
 func run(t) -> void:
 	await t.process_frame
 	await _test_input_actions(t)
 	await _test_player_movement(t)
+	await _test_drop_spawns_at_player(t)
 
 
 func _test_input_actions(t) -> void:
@@ -57,4 +59,39 @@ func _test_player_movement(t) -> void:
 		t.check_eq(player.velocity, Vector2.ZERO, "player stops after releasing %s" % String(case["action"]))
 
 	player.queue_free()
+	await t.process_frame
+
+
+func _test_drop_spawns_at_player(t) -> void:
+	var main = load(MAIN_SCENE).instantiate()
+	t.root.add_child(main)
+	await t.process_frame
+
+	var original_pickups: Array = []
+	for child in main.get_children():
+		if child is ItemPickup:
+			original_pickups.append(child)
+
+	var player: Player = main.player
+	player.position = Vector2(42.0, 84.0)
+	var potion: InvItemData = load("res://demo/items/potion.tres")
+	player.inventory_manager.add_item(potion, 3)
+	await t.process_frame
+
+	var panel: InventoryPanel = main.pause_menu.inventory_panel
+	panel.drop_slot._drop_data(Vector2.ZERO, {"type": "inventory_slot", "from_index": 0})
+	await t.process_frame
+
+	var dropped: ItemPickup = null
+	for child in main.get_children():
+		if child is ItemPickup and not original_pickups.has(child):
+			dropped = child
+	t.check(dropped != null, "drop spawns a pickup in the scene")
+	if dropped != null:
+		t.check_eq(dropped.position, player.position, "dropped pickup spawns at the player's position")
+		t.check(dropped.data == potion, "dropped pickup keeps the item data")
+		t.check_eq(dropped.quantity, 3, "dropped pickup keeps the stack quantity")
+	t.check(not player.inventory_manager.has_item(potion), "dropped stack leaves the inventory")
+
+	main.queue_free()
 	await t.process_frame

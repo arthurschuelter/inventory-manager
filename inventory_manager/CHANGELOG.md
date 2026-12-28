@@ -20,8 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   bottom-right of the cursor.
 - Drop slot left of the Trash slot: dragging a stack onto it or clicking it
   while holding removes the stack and emits `InventoryPanel.item_dropped(item,
-  quantity)` so the host can spawn a world drop. The demo spawns a pickup for
-  the dropped stack.
+  quantity)` so the host can spawn a world drop. The demo spawns that pickup at
+  the player's position.
 - Right-click context menu on occupied slots with Use, Equip, Drop, and Cancel
   options. Use/Equip emit `InventoryPanel.context_action_selected(item, action)`;
   Drop emits `item_dropped`; Cancel or clicking outside closes the menu.
