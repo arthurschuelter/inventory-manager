@@ -18,11 +18,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   to its original slot.
 - Cursor stack preview showing the held/dragged item icon and quantity at the
   bottom-right of the cursor.
+- Drop slot left of the Trash slot: dragging a stack onto it or clicking it
+  while holding removes the stack and emits `InventoryPanel.item_dropped(item,
+  quantity)` so the host can spawn a world drop. The demo spawns a pickup for
+  the dropped stack.
+- Right-click context menu on occupied slots with Use, Equip, Drop, and Cancel
+  options. Use/Equip emit `InventoryPanel.context_action_selected(item, action)`;
+  Drop emits `item_dropped`; Cancel or clicking outside closes the menu.
+- Tooltip is hidden while holding a stack or while the context menu is open.
 
 ### Changed
 
 - Drag-and-drop preview shares the same bottom-right cursor offset and stack
   layout as the click-held preview.
+- Single-unit pick up, placement, and same-item gathering now use
+  ctrl + left click instead of right click, leaving right click for the
+  context menu.
 
 ## [0.1.0] - 2026-12-28
 

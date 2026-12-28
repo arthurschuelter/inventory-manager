@@ -15,6 +15,7 @@ func run(t) -> void:
 	await _test_click_merge_and_swap(t)
 	await _test_click_trash_and_cancel(t)
 	await _test_drop_slot(t)
+	await _test_context_menu(t)
 	await _test_tooltip(t)
 	await _test_tooltip_disabled_while_holding(t)
 
@@ -533,6 +534,120 @@ func _test_drop_slot(t) -> void:
 	t.check_eq(dropped.size(), 2, "drop slot click emits item_dropped")
 	t.check(dropped[1][0] == potion and dropped[1][1] == 2, "click-drop reports held stack")
 	t.check(not inv.has_item(potion), "click-dropped stack removed from inventory")
+
+	panel.queue_free()
+	await t.process_frame
+
+
+func _test_context_menu(t) -> void:
+	var potion := _make_item(&"potion", "Potion", 5)
+	var coin := _make_item(&"coin", "Coin", 100)
+	var inv := InventoryManager.new()
+	inv.max_capacity = 4
+	inv.add_to_slot(0, potion, 3)
+	inv.add_to_slot(1, coin, 2)
+
+	var panel := _make_panel(t)
+	panel.bind(inv)
+	await t.process_frame
+
+	var menu := panel.context_menu
+	t.check(menu != null, "panel has a context menu")
+	t.check(not menu.visible, "context menu hidden initially")
+	var labels: Array = []
+	for child in menu.options.get_children():
+		labels.append((child as Button).text)
+	t.check_eq(labels, ["Use", "Equip", "Drop", "Cancel"], "context menu lists use, equip, drop, cancel")
+
+	var actions: Array = []
+	panel.context_action_selected.connect(func(item: InvItemData, action: StringName) -> void:
+		actions.append([item, action])
+	)
+	var dropped: Array = []
+	panel.item_dropped.connect(func(item: InvItemData, quantity: int) -> void:
+		dropped.append([item, quantity])
+	)
+
+	var slot0: InventorySlot = panel.slots_container.get_child(0)
+	slot0.hovered.emit(slot0)
+	_right_click(slot0)
+	await t.process_frame
+	t.check(menu.visible, "right click on occupied slot opens context menu")
+	t.check_eq(panel.context_slot_index, 0, "context menu targets right-clicked slot")
+	t.check(not panel.description_box.visible, "opening context menu hides tooltip")
+
+	var viewport_size: Vector2 = panel.get_viewport_rect().size
+	menu.open_at(viewport_size + Vector2(100.0, 100.0))
+	t.check_eq(menu.global_position, viewport_size - menu.size, "context menu clamps to viewport edges")
+
+	var cancel_button := menu.options.get_node("Cancel") as Button
+	cancel_button.pressed.emit()
+	await t.process_frame
+	t.check(not menu.visible, "cancel closes context menu")
+	t.check_eq(panel.context_slot_index, -1, "closing context menu clears target")
+	t.check_eq(actions.size(), 0, "cancel does not emit context_action_selected")
+	t.check_eq(inv.inventory[0].quantity, 3, "cancel leaves inventory unchanged")
+
+	_right_click(panel.slots_container.get_child(0) as InventorySlot)
+	await t.process_frame
+	t.check(menu.visible, "context menu reopens for use")
+	(menu.options.get_node("Use") as Button).pressed.emit()
+	await t.process_frame
+	t.check(not menu.visible, "use closes context menu")
+	t.check_eq(actions.size(), 1, "use emits one action")
+	t.check(actions[0][0] == potion and actions[0][1] == &"use", "use forwards item and action")
+	t.check_eq(inv.inventory[0].quantity, 3, "use leaves inventory unchanged by default")
+
+	_right_click(panel.slots_container.get_child(1) as InventorySlot)
+	await t.process_frame
+	(menu.options.get_node("Equip") as Button).pressed.emit()
+	await t.process_frame
+	t.check_eq(actions.size(), 2, "equip emits an action")
+	t.check(actions[1][0] == coin and actions[1][1] == &"equip", "equip forwards item and action")
+	t.check_eq(inv.inventory[1].quantity, 2, "equip leaves inventory unchanged by default")
+
+	_right_click(panel.slots_container.get_child(1) as InventorySlot)
+	await t.process_frame
+	(menu.options.get_node("Drop") as Button).pressed.emit()
+	await t.process_frame
+	t.check(not menu.visible, "drop closes context menu")
+	t.check_eq(dropped.size(), 1, "drop emits item_dropped")
+	t.check(dropped[0][0] == coin and dropped[0][1] == 2, "drop reports whole stack")
+	t.check(not inv.has_item(coin), "drop removes stack from inventory")
+
+	_right_click(panel.slots_container.get_child(3) as InventorySlot)
+	await t.process_frame
+	t.check(not menu.visible, "right click on empty slot does not open menu")
+	t.check_eq(panel.context_slot_index, -1, "empty slot leaves context target cleared")
+
+	inv.add_to_slot(1, coin, 2)
+	await t.process_frame
+	_right_click(panel.slots_container.get_child(1) as InventorySlot)
+	await t.process_frame
+	t.check(menu.visible, "context menu opens before outside click")
+	var outside_click := InputEventMouseButton.new()
+	outside_click.button_index = MOUSE_BUTTON_LEFT
+	outside_click.pressed = true
+	outside_click.position = menu.global_position - Vector2(20.0, 20.0)
+	panel._input(outside_click)
+	t.check(not menu.visible, "clicking outside closes context menu")
+	t.check_eq(panel.context_slot_index, -1, "outside click clears context target")
+
+	_left_click(panel.slots_container.get_child(1) as InventorySlot)
+	await t.process_frame
+	t.check(panel.has_held_stack(), "stack held before right click")
+	_right_click(panel.slots_container.get_child(0) as InventorySlot)
+	await t.process_frame
+	t.check(not menu.visible, "right click while holding does not open context menu")
+
+	panel.cancel_held_stack()
+	await t.process_frame
+	_right_click(panel.slots_container.get_child(0) as InventorySlot)
+	await t.process_frame
+	t.check(menu.visible, "context menu opens before hiding panel")
+	panel.visible = false
+	await t.process_frame
+	t.check(not menu.visible, "hiding panel closes context menu")
 
 	panel.queue_free()
 	await t.process_frame

@@ -4,6 +4,10 @@ extends Control
 ## stack, giving the [param item] and [param quantity] for the host to spawn in
 ## the world.
 signal item_dropped(item: InvItemData, quantity: int)
+## Emitted when a non-built-in option is chosen from the right-click context
+## menu, such as [code]&"use"[/code] or [code]&"equip"[/code]. The panel
+## handles [code]&"drop"[/code] and [code]&"cancel"[/code] itself.
+signal context_action_selected(item: InvItemData, action: StringName)
 
 ## Optional UI view for an [InventoryManager]. Owns no inventory state: it
 ## listens to the manager's [signal InventoryManager.inventory_changed] signal
@@ -16,7 +20,8 @@ signal item_dropped(item: InvItemData, quantity: int)
 ## into an empty slot while keeping the rest held). Ctrl + left-clicking
 ## another slot with the same item picks up one more unit into the held stack.
 ## Clicking the Trash slot while holding discards the held stack, and clicking
-## outside returns it to its original slot.
+## outside returns it to its original slot. Right-clicking an occupied slot
+## opens a context menu with Use, Equip, Drop, and Cancel options.
 
 ## Scene used for each stack slot. Must have a script extending [InventorySlot]
 ## with a [code]setup(item, quantity)[/code] method and hover/click signals.
@@ -32,6 +37,8 @@ signal item_dropped(item: InvItemData, quantity: int)
 @onready var drop_slot: InventoryDropSlot = $Content/Layout/Column/Actions/DropSlot
 ## Trash drop target that removes the dragged or held stack from the bound manager.
 @onready var trash_slot: InventoryTrashSlot = $Content/Layout/Column/Actions/TrashSlot
+## Floating menu opened by right-clicking an occupied slot.
+@onready var context_menu: InventoryContextMenu = $ContextMenu
 ## Floating panel that displays details for the hovered item.
 @onready var description_box: PanelContainer = $DescriptionBox
 ## Margin container inside the description box.
@@ -51,6 +58,8 @@ var held_origin_index: int = -1
 var held_is_partial: bool = false
 ## Floating preview shown at the bottom-right of the cursor while holding.
 var held_preview: Control = null
+## Inventory slot the context menu is currently targeting, or -1.
+var context_slot_index: int = -1
 
 
 func _ready() -> void:
@@ -58,9 +67,11 @@ func _ready() -> void:
 	sort_button.pressed.connect(_on_sort_pressed)
 	drop_slot.item_dropped.connect(_on_drop_slot_dropped)
 	drop_slot.clicked.connect(_on_drop_slot_clicked)
+	context_menu.action_selected.connect(_on_context_action_selected)
 	trash_slot.item_dropped.connect(_on_trash_dropped)
 	trash_slot.clicked.connect(_on_trash_clicked)
 	visibility_changed.connect(_on_visibility_changed)
+	context_menu.visible = false
 	description_box.visible = false
 	refresh()
 
@@ -104,6 +115,7 @@ func cancel_held_stack() -> bool:
 func refresh() -> void:
 	if not is_node_ready():
 		return
+	_close_context_menu()
 	_hide_description()
 	for child in slots_container.get_children():
 		slots_container.remove_child(child)
@@ -144,12 +156,16 @@ func _create_slot() -> InventorySlot:
 
 
 func _input(event: InputEvent) -> void:
-	if not has_held_stack() or not is_visible_in_tree():
+	if not is_visible_in_tree():
 		return
 	if not event is InputEventMouseButton:
 		return
 	var mouse_event := event as InputEventMouseButton
 	if not mouse_event.pressed:
+		return
+	if context_menu.visible and not context_menu.get_global_rect().has_point(mouse_event.position):
+		_close_context_menu()
+	if not has_held_stack():
 		return
 	if mouse_event.button_index != MOUSE_BUTTON_LEFT and mouse_event.button_index != MOUSE_BUTTON_RIGHT:
 		return
@@ -247,8 +263,12 @@ func _on_slot_unhovered(_slot: InventorySlot) -> void:
 func _on_slot_clicked(slot: InventorySlot, button_index: int, ctrl_pressed: bool) -> void:
 	if manager == null or slot == null:
 		return
+	if button_index == MOUSE_BUTTON_RIGHT:
+		_open_context_menu_for_slot(slot)
+		return
 	if button_index != MOUSE_BUTTON_LEFT:
 		return
+	_close_context_menu()
 	if has_held_stack():
 		if ctrl_pressed and _try_add_unit_to_held(slot.slot_index):
 			return
@@ -404,6 +424,44 @@ func _on_slot_dropped(from_index: int, to_index: int) -> void:
 		manager.move_item(from_index, to_index)
 
 
+func _open_context_menu_for_slot(slot: InventorySlot) -> void:
+	if has_held_stack() or slot.item_data == null or slot.slot_index < 0:
+		_close_context_menu()
+		return
+	if slot.slot_index >= manager.inventory.size():
+		_close_context_menu()
+		return
+	var stack: InvStack = manager.inventory[slot.slot_index]
+	if stack == null or stack.item == null or stack.quantity <= 0:
+		_close_context_menu()
+		return
+	context_slot_index = slot.slot_index
+	_hide_description()
+	context_menu.open_at(get_global_mouse_position())
+
+
+func _close_context_menu() -> void:
+	context_slot_index = -1
+	if context_menu != null:
+		context_menu.close()
+
+
+func _on_context_action_selected(action: StringName) -> void:
+	var index := context_slot_index
+	_close_context_menu()
+	if manager == null or index < 0 or index >= manager.inventory.size():
+		return
+	var stack: InvStack = manager.inventory[index]
+	if stack == null or stack.item == null or stack.quantity <= 0:
+		return
+	if action == &"cancel":
+		return
+	if action == &"drop":
+		_drop_slot_to_world(index)
+		return
+	context_action_selected.emit(stack.item, action)
+
+
 func _on_drop_slot_dropped(from_index: int) -> void:
 	_drop_slot_to_world(from_index)
 
@@ -457,6 +515,7 @@ func _hide_description() -> void:
 func _on_visibility_changed() -> void:
 	if not is_visible_in_tree():
 		_hide_description()
+		_close_context_menu()
 		cancel_held_stack()
 
 

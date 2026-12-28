@@ -9,8 +9,9 @@ files. The `demo/` folder is a separate example, not part of the package.
 - `core/` — `InvItemData` (item definition resource), `InvStack` (item +
   quantity), `InventoryManager` (controller `Resource`). No scene, input, font,
   or demo dependencies.
-- `ui/` — optional `InventoryPanel`, `InventorySlot`, and `InventoryTrashSlot`;
-  delete this folder if you only need the core.
+- `ui/` — optional `InventoryPanel`, `InventorySlot`, `InventoryDropSlot`,
+  `InventoryTrashSlot`, and `InventoryContextMenu`; delete this folder if you
+  only need the core.
 
 ## Quick start
 
@@ -34,7 +35,10 @@ Instance `ui/inventory_panel.tscn` and call `inventory_panel.bind(inventory)`.
   unlimited), empty slots included. `columns` is configurable (default 8) and
   `slot_scene` can be overridden.
 - Slots show icons and stack quantities. Drag a filled slot onto another slot
-  to move or swap stacks, or onto the Trash slot to remove the whole stack.
+  to move or swap stacks, onto the Trash slot to remove the whole stack, or
+  onto the Drop slot to remove it and emit `item_dropped(item, quantity)` so
+  the host can spawn a world drop. Clicking the Drop slot while holding a stack
+  does the same.
 - Click interactions: left click grabs the whole stack, ctrl + left click
   grabs one unit, and the next click drops it (left click drops all,
   ctrl + left click drops one; into an empty slot, it keeps holding the rest).
@@ -42,13 +46,23 @@ Instance `ui/inventory_panel.tscn` and call `inventory_panel.bind(inventory)`.
   the held stack (up to `max_stack`). While holding or dragging, the icon and
   quantity follow the cursor at its bottom-right. Clicking the Trash slot
   discards the held stack; clicking outside returns it to its original slot.
-- Hovering shows an item name/description tooltip that follows the cursor;
-  the Sort button calls `sort_inventory()`.
+- Right-clicking an occupied slot opens a context menu at the cursor with
+  **Use**, **Equip**, **Drop**, and **Cancel**. Use and Equip emit
+  `context_action_selected(item, action)` for the host to handle; Drop removes
+  the whole stack and emits `item_dropped`; Cancel just closes the menu.
+  Clicking outside the menu also closes it.
+- Hovering shows an item name/description tooltip that follows the cursor
+  (hidden while holding a stack or when the context menu opens); the Sort
+  button calls `sort_inventory()`.
 
 ## API
 
-Signals: `item_added(item, quantity)`, `item_removed(item, quantity)`,
-`item_moved(from_index, to_index)`, `inventory_sorted`, `inventory_changed`.
+`InventoryManager` signals: `item_added(item, quantity)`,
+`item_removed(item, quantity)`, `item_moved(from_index, to_index)`,
+`inventory_sorted`, `inventory_changed`.
+
+`InventoryPanel` signals: `item_dropped(item, quantity)` and
+`context_action_selected(item, action)`.
 
 Methods: `can_add(item, quantity = 1)`, `add_item(...)`, `remove_item(...)`,
 `take_from_slot(index, quantity = 1)`, `add_to_slot(index, item, quantity = 1)`,

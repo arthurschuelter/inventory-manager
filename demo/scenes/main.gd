@@ -19,6 +19,7 @@ func _ready() -> void:
 	player.inventory_manager.max_capacity = max_capacity
 	pause_menu.bind_inventory(player.inventory_manager)
 	pause_menu.item_dropped.connect(_on_inventory_item_dropped)
+	pause_menu.context_action_selected.connect(_on_inventory_context_action_selected)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -40,6 +41,12 @@ func _on_inventory_item_dropped(item: InvItemData, quantity: int) -> void:
 	pickup.position = _next_drop_position()
 	add_child(pickup)
 	pickup.setup(item, quantity)
+
+
+func _on_inventory_context_action_selected(item: InvItemData, action: StringName) -> void:
+	if item == null:
+		return
+	print("Demo: context action '%s' on %s" % [String(action), item.display_name])
 
 
 func _next_drop_position() -> Vector2:
