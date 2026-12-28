@@ -1,6 +1,5 @@
 extends Node2D
 
-var is_paused: bool = false
 @onready var player: Player = $Player
 @onready var pause_menu: PauseMenu = $UI/PauseMenu
 
@@ -9,12 +8,12 @@ func _ready() -> void:
 	pause_menu.bind_inventory(player.inventory_manager)
 
 
-func _process(_delta: float) -> void:
-	handle_pause()
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("pause"):
+		toggle_pause()
+		get_viewport().set_input_as_handled()
 
 
-func handle_pause() -> void:
-	if Input.is_action_just_pressed("pause"):
-		is_paused = not is_paused
-		player.is_game_paused = is_paused
-		pause_menu.visible = is_paused
+func toggle_pause() -> void:
+	get_tree().paused = not get_tree().paused
+	pause_menu.visible = get_tree().paused

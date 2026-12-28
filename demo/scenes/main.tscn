@@ -7,6 +7,7 @@
 [ext_resource type="Resource" uid="uid://dbtsphewm6e8n" path="res://demo/items/potion.tres" id="5_potion"]
 
 [node name="main" type="Node2D" unique_id=655097874]
+process_mode = 3
 script = ExtResource("1_sugp2")
 
 [node name="ColorRectBG" type="ColorRect" parent="." unique_id=950354689]
@@ -16,6 +17,7 @@ color = Color(0.38986665, 0.85, 0.35700002, 1)
 metadata/_edit_lock_ = true
 
 [node name="Player" parent="." unique_id=920943024 instance=ExtResource("1_o5qli")]
+process_mode = 1
 position = Vector2(136, 78)
 
 [node name="ItemCoin" parent="." unique_id=898083598 instance=ExtResource("2_jyhfs")]
