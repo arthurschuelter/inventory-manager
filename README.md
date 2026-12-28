@@ -16,3 +16,9 @@ Run the demo with Godot 4.8+:
 ```bash
 godot --path .
 ```
+
+Run the headless test suite with:
+
+```bash
+godot --headless --path . --script res://tests/test_runner.gd
+```
