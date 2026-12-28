@@ -47,7 +47,9 @@ Instance `ui/inventory_panel.tscn` and call `inventory_panel.bind(inventory)`.
   quantity follow the cursor at its bottom-right. Clicking the Trash slot
   discards the held stack; clicking outside returns it to its original slot.
 - Right-clicking an occupied slot opens a context menu at the cursor with
-  **Use**, **Equip**, **Drop**, and **Cancel**. Use and Equip emit
+  **Use**, **Equip**, **Drop**, and **Cancel**. Use is enabled only for items
+  with `usable = true` and Equip only for items with `equipable = true` (both
+  default to `false`); disabled options are greyed out. Use and Equip emit
   `context_action_selected(item, action)` for the host to handle; Drop removes
   the whole stack and emits `item_dropped`; Cancel just closes the menu.
   Clicking outside the menu also closes it.

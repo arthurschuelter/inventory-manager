@@ -35,6 +35,14 @@ func _ready() -> void:
 	visible = false
 
 
+## Enables or disables each option for [param item] using
+## [method InvItemData.supports_action]. A null item enables every option.
+func update_for_item(item: InvItemData) -> void:
+	for button in options.get_children():
+		var entry: Dictionary = ACTIONS[button.get_index()]
+		(button as Button).disabled = item != null and not item.supports_action(entry["action"])
+
+
 ## Shows the menu at [param cursor_position], clamped to the viewport.
 func open_at(cursor_position: Vector2) -> void:
 	reset_size()

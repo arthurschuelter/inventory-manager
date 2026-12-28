@@ -1,6 +1,7 @@
 class_name InvItemData
 extends Resource
-## Definition of an item type: identity, presentation, stacking, and sorting.
+## Definition of an item type: identity, presentation, stacking, sorting, and
+## available context menu actions.
 
 ## Unique identifier used for save data and item matching. When empty, items
 ## only match by resource identity.
@@ -16,6 +17,23 @@ extends Resource
 ## Optional key used to sort stacks. When empty, [method get_sort_key] falls
 ## back to [member display_name] and then [member id].
 @export var sort_key: String = ""
+## Whether the item can be used. Enables the Use option in the context menu.
+@export var usable: bool = false
+## Whether the item can be equipped. Enables the Equip option in the context
+## menu.
+@export var equipable: bool = false
+
+
+## Returns whether the context menu [param action] applies to this item.
+## [code]use[/code] requires [member usable] and [code]equip[/code] requires
+## [member equipable]; any other action is always available.
+func supports_action(action: StringName) -> bool:
+	match action:
+		&"use":
+			return usable
+		&"equip":
+			return equipable
+	return true
 
 
 ## Returns the key used to sort stacks of this item: [member sort_key] if set,

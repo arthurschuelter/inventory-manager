@@ -37,6 +37,7 @@ var panel: InventoryPanel = null
 var _left_press_pending := false
 var _left_ctrl_pressed := false
 var _suppress_click := false
+var _right_as_ctrl_left := false
 
 
 func _ready() -> void:
@@ -61,10 +62,21 @@ func _gui_input(event: InputEvent) -> void:
 	if not event is InputEventMouseButton:
 		return
 	var mouse_event := event as InputEventMouseButton
-	if mouse_event.button_index == MOUSE_BUTTON_LEFT:
+	var button := mouse_event.button_index
+	var ctrl := mouse_event.ctrl_pressed
+
+	if button == MOUSE_BUTTON_RIGHT:
+		if mouse_event.pressed and ctrl:
+			_right_as_ctrl_left = true
+		if _right_as_ctrl_left:
+			button = MOUSE_BUTTON_LEFT
+			ctrl = true
+			if not mouse_event.pressed:
+				_right_as_ctrl_left = false
+	if button == MOUSE_BUTTON_LEFT:
 		if mouse_event.pressed:
 			_left_press_pending = true
-			_left_ctrl_pressed = mouse_event.ctrl_pressed
+			_left_ctrl_pressed = ctrl
 			_suppress_click = false
 		else:
 			var emit_click := _left_press_pending and not _suppress_click
@@ -75,9 +87,9 @@ func _gui_input(event: InputEvent) -> void:
 			if emit_click:
 				accept_event()
 				clicked.emit(self, MOUSE_BUTTON_LEFT, ctrl_pressed)
-	elif mouse_event.button_index == MOUSE_BUTTON_RIGHT and mouse_event.pressed:
+	elif button == MOUSE_BUTTON_RIGHT and mouse_event.pressed:
 		accept_event()
-		clicked.emit(self, MOUSE_BUTTON_RIGHT, mouse_event.ctrl_pressed)
+		clicked.emit(self, MOUSE_BUTTON_RIGHT, false)
 
 
 func _get_drag_data(_at_position: Vector2) -> Variant:

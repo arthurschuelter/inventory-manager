@@ -16,10 +16,6 @@ offset_bottom = 180.0
 color = Color(0.38986665, 0.85, 0.35700002, 1)
 metadata/_edit_lock_ = true
 
-[node name="Player" parent="." unique_id=920943024 instance=ExtResource("1_o5qli")]
-process_mode = 1
-position = Vector2(136, 78)
-
 [node name="ItemCoin" parent="." unique_id=898083598 instance=ExtResource("2_jyhfs")]
 position = Vector2(107, 112)
 
@@ -29,6 +25,10 @@ data = ExtResource("5_potion")
 
 [node name="Sprite2D" parent="ItemPotion" index="0" unique_id=1693135073]
 frame = 0
+
+[node name="Player" parent="." unique_id=920943024 instance=ExtResource("1_o5qli")]
+process_mode = 1
+position = Vector2(136, 78)
 
 [node name="UI" type="Control" parent="." unique_id=123799807]
 layout_mode = 3

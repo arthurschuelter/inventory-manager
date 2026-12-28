@@ -24,5 +24,9 @@ Demo controls: move with **WASD** or the arrow keys, pick up items with
 Run the headless test suite with:
 
 ```bash
-godot --headless --path . --script res://tests/test_runner.gd
+make test
 ```
+
+This imports the project first and also fails if Godot reports a script error.
+Use `make test GODOT=/path/to/godot` to pick a different Godot binary. Without
+`make`, run `godot --headless --path . --script res://tests/test_runner.gd`.

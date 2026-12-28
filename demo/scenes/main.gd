@@ -37,7 +37,9 @@ func _on_inventory_item_dropped(item: InvItemData, quantity: int) -> void:
 		return
 	var pickup: ItemPickup = ITEM_PICKUP_SCENE.instantiate()
 	pickup.position = player.position
+	# Insert before the player so the pickup draws beneath it and the UI.
 	add_child(pickup)
+	move_child(pickup, player.get_index())
 	pickup.setup(item, quantity)
 
 

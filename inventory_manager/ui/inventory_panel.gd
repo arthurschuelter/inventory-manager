@@ -190,7 +190,7 @@ func _is_over_action_area(viewport_position: Vector2) -> bool:
 
 
 func _on_slot_hovered(slot: InventorySlot) -> void:
-	if has_held_stack():
+	if has_held_stack() or (context_menu != null and context_menu.visible):
 		_hide_description()
 		return
 	if slot.item_data == null:
@@ -244,7 +244,9 @@ func _position_description_at(cursor_position: Vector2) -> void:
 		clampf(offset_position.x, 0.0, maxf(0.0, viewport_size.x - box_size.x)),
 		clampf(offset_position.y, 0.0, maxf(0.0, viewport_size.y - box_size.y))
 	)
-	description_box.global_position = pos
+	# Snap to whole pixels: with a scaled-up low-resolution viewport the cursor
+	# moves in sub-pixel steps, which makes pixel text and borders jitter.
+	description_box.global_position = pos.floor()
 
 
 func _update_held_preview_position() -> void:
@@ -253,7 +255,7 @@ func _update_held_preview_position() -> void:
 
 func _position_held_preview_at(cursor_position: Vector2) -> void:
 	if held_preview != null:
-		held_preview.global_position = cursor_position
+		held_preview.global_position = cursor_position.floor()
 
 
 func _on_slot_unhovered(_slot: InventorySlot) -> void:
@@ -437,6 +439,7 @@ func _open_context_menu_for_slot(slot: InventorySlot) -> void:
 		return
 	context_slot_index = slot.slot_index
 	_hide_description()
+	context_menu.update_for_item(stack.item)
 	context_menu.open_at(get_global_mouse_position())
 
 
@@ -458,6 +461,8 @@ func _on_context_action_selected(action: StringName) -> void:
 		return
 	if action == &"drop":
 		_drop_slot_to_world(index)
+		return
+	if not stack.item.supports_action(action):
 		return
 	context_action_selected.emit(stack.item, action)
 

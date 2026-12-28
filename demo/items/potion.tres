@@ -15,3 +15,4 @@ description = "Restores health. This is a very long long long long text."
 icon = SubResource("AtlasTexture_potion")
 max_stack = 10
 sort_key = "potion"
+usable = true
