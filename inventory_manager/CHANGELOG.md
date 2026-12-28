@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `InvItemDatabase` loads item definitions from a JSON data file
+  (`load_file()` / `load_dict()`), with atlas-region icons via `icon_region`
+  and relative icon paths. Its `items` plug straight into `from_dict()`.
+- `InventoryManager.save_to_file()` and `load_from_file()` write and read the
+  inventory as JSON; a failed load leaves the inventory unchanged.
+- The demo defines its items in `demo/data/items.json` (replacing the
+  `demo/items/*.tres` resources), world pickups reference items by `item_id`,
+  and the player's inventory is restored from `user://inventory.json` on
+  startup and saved after every change.
+
 - `InventoryManager.take_from_slot()` and `add_to_slot()` for moving partial or
   whole stacks in and out of specific slots.
 - Click-to-move UI: left click picks up a whole stack, ctrl + left click picks

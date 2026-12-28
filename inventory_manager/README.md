@@ -7,21 +7,25 @@ files. The `demo/` folder is a separate example, not part of the package.
 ## Structure
 
 - `core/` — `InvItemData` (item definition resource), `InvStack` (item +
-  quantity), `InventoryManager` (controller `Resource`). No scene, input, font,
-  or demo dependencies.
+  quantity), `InventoryManager` (controller `Resource`), and `InvItemDatabase`
+  (item definitions loaded from JSON). No scene, input, font, or demo
+  dependencies.
 - `ui/` — optional `InventoryPanel`, `InventorySlot`, `InventoryDropSlot`,
   `InventoryTrashSlot`, and `InventoryContextMenu`; delete this folder if you
   only need the core.
 
 ## Quick start
 
-Create an `InvItemData` resource (`.tres`) per item with `id`, `display_name`,
-`description`, `max_stack`, and optional `icon`/`sort_key`, then:
+Define your items in a JSON data file (see [Item database](#item-database)) or
+as one `InvItemData` resource (`.tres`) per item, then:
 
 ```gdscript
+var items := InvItemDatabase.new()
+items.load_file("res://data/items.json")
+
 var inventory := InventoryManager.new()
 inventory.max_capacity = 32  # <= 0 means unlimited
-inventory.add_item(potion_data, 2)
+inventory.add_item(items.get_item(&"potion"), 2)
 ```
 
 Own the inventory from a node/controller and listen to `inventory_changed` to
@@ -70,7 +74,13 @@ Methods: `can_add(item, quantity = 1)`, `add_item(...)`, `remove_item(...)`,
 `take_from_slot(index, quantity = 1)`, `add_to_slot(index, item, quantity = 1)`,
 `remove_slot(index)`, `move_item(from_index, to_index)`, `sort_inventory()`,
 `clear()`, `count_item(item)`, `has_item(item)`, `to_dict()`,
-`from_dict(data, item_database = {})`.
+`from_dict(data, item_database = {})`, `save_to_file(path)`,
+`load_from_file(path, item_database = {})`.
+
+`InvItemDatabase` methods: `load_file(path)`, `load_dict(data, base_dir = "")`,
+`add_item(item)`, `get_item(id)`, `has_item(id)`, `get_ids()`, `clear()`, and
+the static `item_from_dict(entry, base_dir = "")`. Its `items` dictionary maps
+ids to `InvItemData`.
 
 - Items match by resource identity or non-empty `id`.
 - `inventory` is an `Array[InvStack]` indexed by slot; entries may be `null`
@@ -78,11 +88,58 @@ Methods: `can_add(item, quantity = 1)`, `add_item(...)`, `remove_item(...)`,
 - `InvItemData` fields: `id`, `display_name`, `description`, `icon`,
   `max_stack`, `sort_key` (`get_sort_key()` falls back to `display_name`/`id`).
 
+## Item database
+
+`InvItemDatabase` builds `InvItemData` definitions from a JSON file, so items
+live in data instead of code or one resource per item:
+
+```json
+{
+	"items": [
+		{
+			"id": "potion",
+			"display_name": "Potion",
+			"description": "Restores health.",
+			"icon": "res://sprites/items.png",
+			"icon_region": [0, 0, 16, 16],
+			"max_stack": 10,
+			"sort_key": "potion",
+			"usable": true,
+			"equipable": false
+		}
+	]
+}
+```
+
+- Only `id` is required; other fields keep their `InvItemData` defaults.
+- `icon` may be relative to the JSON file's folder. With `icon_region`
+  (`[x, y, w, h]`) the icon becomes an `AtlasTexture` region of a sprite sheet.
+- Entries without an id or with an id already loaded are skipped with a
+  warning. `load_file()` adds to what is already loaded, so several files can be
+  combined; call `clear()` first to reload.
+- `load_file()` returns `OK`, the file's open error, `ERR_PARSE_ERROR`, or
+  `ERR_INVALID_DATA`.
+
 ## Save/load
 
-`to_dict()` returns `{"max_capacity": int, "stacks": [{"id", "quantity", "slot"}]}`
-where `slot` preserves empty gaps (entries without `slot` fall back to
-sequential slots). Load with:
+Save to and load from a JSON file, passing the database's `items` to resolve
+ids back to item definitions:
+
+```gdscript
+inventory.save_to_file("user://inventory.json")
+var error := inventory.load_from_file("user://inventory.json", items.items)
+```
+
+`load_from_file()` returns `OK`, the file's open error (`ERR_FILE_NOT_FOUND`
+when there is no save yet), `ERR_PARSE_ERROR`, or `ERR_INVALID_DATA`; on error
+the inventory is left unchanged. Stacks whose id is unknown are skipped.
+
+The file holds `to_dict()`:
+`{"max_capacity": int, "stacks": [{"id", "quantity", "slot"}]}`, where `slot`
+preserves empty gaps (entries without `slot` fall back to sequential slots).
+Use `to_dict()` / `from_dict(data, item_database)` directly to embed the
+inventory in a larger save. `item_database` can also be any dictionary mapping
+ids (String or StringName) to `InvItemData`:
 
 ```gdscript
 inventory.from_dict(saved_data, {&"potion": potion_data, &"coin": coin_data})

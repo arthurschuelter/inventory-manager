@@ -1,0 +1,23 @@
+{
+	"items": [
+		{
+			"id": "potion",
+			"display_name": "Potion",
+			"description": "Restores health. This is a very long long long long text.",
+			"icon": "res://demo/assets/sprites/items.png",
+			"icon_region": [0, 0, 16, 16],
+			"max_stack": 10,
+			"sort_key": "potion",
+			"usable": true
+		},
+		{
+			"id": "coin",
+			"display_name": "Coin",
+			"description": "A shiny gold coin.",
+			"icon": "res://demo/assets/sprites/items.png",
+			"icon_region": [16, 0, 16, 16],
+			"max_stack": 100,
+			"sort_key": "coin"
+		}
+	]
+}

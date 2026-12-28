@@ -4,7 +4,6 @@
 [ext_resource type="Script" uid="uid://dhw6s3mdadjja" path="res://demo/scenes/main.gd" id="1_sugp2"]
 [ext_resource type="PackedScene" uid="uid://bq1h05hwk0kev" path="res://demo/scenes/item_pickup.tscn" id="2_jyhfs"]
 [ext_resource type="PackedScene" uid="uid://ppdp8a28k8ih" path="res://demo/scenes/ui/pause_menu.tscn" id="4_jyhfs"]
-[ext_resource type="Resource" uid="uid://dbtsphewm6e8n" path="res://demo/items/potion.tres" id="5_potion"]
 
 [node name="main" type="Node2D" unique_id=655097874]
 process_mode = 3
@@ -21,7 +20,7 @@ position = Vector2(107, 112)
 
 [node name="ItemPotion" parent="." unique_id=899255431 instance=ExtResource("2_jyhfs")]
 position = Vector2(177, 112)
-data = ExtResource("5_potion")
+item_id = &"potion"
 
 [node name="Sprite2D" parent="ItemPotion" index="0" unique_id=1693135073]
 frame = 0

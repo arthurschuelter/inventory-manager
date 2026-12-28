@@ -303,6 +303,35 @@ func from_dict(data: Dictionary, item_database: Dictionary = {}) -> void:
 	inventory_changed.emit()
 
 
+## Writes [method to_dict] to [param path] as JSON (e.g.
+## [code]user://inventory.json[/code]). Returns [constant OK] or the file error.
+func save_to_file(path: String) -> Error:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		return FileAccess.get_open_error()
+	if not file.store_string(JSON.stringify(to_dict(), "\t")):
+		return ERR_FILE_CANT_WRITE
+	return OK
+
+
+## Replaces the inventory from a JSON file written by [method save_to_file]
+## (see [method from_dict] for [param item_database]). Returns [constant OK],
+## the file's open error (e.g. [constant ERR_FILE_NOT_FOUND]),
+## [constant ERR_PARSE_ERROR] for malformed JSON, or [constant ERR_INVALID_DATA]
+## if the top-level value is not an object. The inventory is unchanged on error.
+func load_from_file(path: String, item_database: Dictionary = {}) -> Error:
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return FileAccess.get_open_error()
+	var json := JSON.new()
+	if json.parse(file.get_as_text()) != OK:
+		return ERR_PARSE_ERROR
+	if not json.data is Dictionary:
+		return ERR_INVALID_DATA
+	from_dict(json.data, item_database)
+	return OK
+
+
 func _lookup_item(item_database: Dictionary, id: StringName) -> InvItemData:
 	if id == &"":
 		return null

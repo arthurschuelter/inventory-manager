@@ -8,7 +8,9 @@ project showing it in use.
   for setup, API, UI, and save/load docs.
 - **Demo:** [`demo/`](demo/) — playable example with a 4×8 grid, drag-and-drop
   and click-to-move reordering, trash and drop slots, right-click item actions,
-  item tooltips, stacking, WASD/arrow movement, and pause menu integration.
+  item tooltips, stacking, WASD/arrow movement, pause menu integration, items
+  loaded from `demo/data/items.json`, and an inventory autosaved to
+  `user://inventory.json`.
 - **Changelog:** [`inventory_manager/CHANGELOG.md`](inventory_manager/CHANGELOG.md)
 - **License:** MIT — [`inventory_manager/LICENSE`](inventory_manager/LICENSE)
 
@@ -19,7 +21,9 @@ godot --path .
 ```
 
 Demo controls: move with **WASD** or the arrow keys, pick up items with
-**Space**, and open the inventory with the pause action.
+**Space**, and open the inventory with the pause action. To start with an
+empty inventory, delete `inventory.json` from the project's user data folder
+(on macOS, `~/Library/Application Support/Godot/app_userdata/inventory-manager/`).
 
 Run the headless test suite with:
 
