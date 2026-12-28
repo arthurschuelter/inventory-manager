@@ -78,7 +78,7 @@ func pickup() -> void:
 		return
 	# Pickups stay in the world for now so the same item can be collected
 	# repeatedly (useful for testing stacking and capacity).
-	inventory_manager.add_item(item.data)
+	inventory_manager.add_item(item.data, item.quantity)
 
 
 ## Records [param _item] as the pickup currently overlapping the player.

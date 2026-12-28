@@ -1,6 +1,10 @@
 extends Control
 class_name PauseMenu
 ## Demo pause screen that hosts and binds an [InventoryPanel].
+## Forwards the panel's [signal InventoryPanel.item_dropped] signal to the demo.
+
+## Emitted when the player drops an item out of the inventory.
+signal item_dropped(item: InvItemData, quantity: int)
 
 ## Inventory panel instance owned by this menu.
 @onready var inventory_panel: InventoryPanel = $InventoryPanel
@@ -8,8 +12,13 @@ class_name PauseMenu
 
 func _ready() -> void:
 	visible = false
+	inventory_panel.item_dropped.connect(_on_inventory_item_dropped)
 
 
 ## Binds [param manager] to the menu's [member inventory_panel].
 func bind_inventory(manager: InventoryManager) -> void:
 	inventory_panel.bind(manager)
+
+
+func _on_inventory_item_dropped(item: InvItemData, quantity: int) -> void:
+	item_dropped.emit(item, quantity)
