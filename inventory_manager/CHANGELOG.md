@@ -29,6 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Demo player moves with WASD or the arrow keys through dedicated `move_left`,
+  `move_right`, `move_up`, and `move_down` input actions.
 - Drag-and-drop preview shares the same bottom-right cursor offset and stack
   layout as the click-held preview.
 - Single-unit pick up, placement, and same-item gathering now use

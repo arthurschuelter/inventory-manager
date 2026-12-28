@@ -5,6 +5,7 @@ extends SceneTree
 const TEST_SUITES := [
 	"res://tests/test_core.gd",
 	"res://tests/test_ui.gd",
+	"res://tests/test_demo.gd",
 ]
 
 var _passed := 0

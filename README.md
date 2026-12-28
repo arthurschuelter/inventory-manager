@@ -8,7 +8,7 @@ project showing it in use.
   for setup, API, UI, and save/load docs.
 - **Demo:** [`demo/`](demo/) — playable example with a 4×8 grid, drag-and-drop
   and click-to-move reordering, trash and drop slots, right-click item actions,
-  item tooltips, stacking, and pause menu integration.
+  item tooltips, stacking, WASD/arrow movement, and pause menu integration.
 - **Changelog:** [`inventory_manager/CHANGELOG.md`](inventory_manager/CHANGELOG.md)
 - **License:** MIT — [`inventory_manager/LICENSE`](inventory_manager/LICENSE)
 
@@ -17,6 +17,9 @@ Run the demo with Godot 4.8+:
 ```bash
 godot --path .
 ```
+
+Demo controls: move with **WASD** or the arrow keys, pick up items with
+**Space**, and open the inventory with the pause action.
 
 Run the headless test suite with:
 

@@ -18,8 +18,8 @@ var item: ItemPickup = null
 
 func _physics_process(_delta: float) -> void:
 	var direction: Vector2 = Vector2(
-		Input.get_axis("ui_left", "ui_right"),
-		Input.get_axis("ui_up", "ui_down")
+		Input.get_axis("move_left", "move_right"),
+		Input.get_axis("move_up", "move_down")
 	)
 
 	if Input.is_action_just_pressed("space"):
