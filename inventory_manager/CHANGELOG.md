@@ -10,12 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - `InventoryManager.take_from_slot()` and `add_to_slot()` for moving partial or
   whole stacks in and out of specific slots.
-- Click-to-move UI: left click picks up a whole stack, right click picks up one
-  unit, and the next click drops it (right click on an empty slot places one
-  unit and keeps holding the rest). Right-clicking a same-item slot keeps
-  gathering units into the held stack up to `max_stack`. Clicking the Trash
-  slot discards the held stack; clicking outside returns it to its original
-  slot.
+- Click-to-move UI: left click picks up a whole stack, ctrl + left click picks
+  up one unit, and the next click drops it (ctrl + left click on an empty slot
+  places one unit and keeps holding the rest). Ctrl + left-clicking a
+  same-item slot keeps gathering units into the held stack up to `max_stack`.
+  Clicking the Trash slot discards the held stack; clicking outside returns it
+  to its original slot.
 - Cursor stack preview showing the held/dragged item icon and quantity at the
   bottom-right of the cursor.
 

@@ -12,7 +12,7 @@ signal unhovered(slot: InventorySlot)
 ## [param from_index] and this slot's [param to_index].
 signal dropped(from_index: int, to_index: int)
 ## Emitted on a left click (press + release without dragging) or right click.
-signal clicked(slot: InventorySlot, button_index: int)
+signal clicked(slot: InventorySlot, button_index: int, ctrl_pressed: bool)
 
 ## Offset from the cursor to the stack preview shown while holding or dragging.
 const CURSOR_OFFSET := Vector2(4.0, 4.0)
@@ -35,6 +35,7 @@ var slot_index: int = -1
 var panel: InventoryPanel = null
 
 var _left_press_pending := false
+var _left_ctrl_pressed := false
 var _suppress_click := false
 
 
@@ -63,23 +64,26 @@ func _gui_input(event: InputEvent) -> void:
 	if mouse_event.button_index == MOUSE_BUTTON_LEFT:
 		if mouse_event.pressed:
 			_left_press_pending = true
+			_left_ctrl_pressed = mouse_event.ctrl_pressed
 			_suppress_click = false
 		else:
 			var emit_click := _left_press_pending and not _suppress_click
+			var ctrl_pressed := _left_ctrl_pressed
 			_left_press_pending = false
+			_left_ctrl_pressed = false
 			_suppress_click = false
 			if emit_click:
 				accept_event()
-				clicked.emit(self, MOUSE_BUTTON_LEFT)
+				clicked.emit(self, MOUSE_BUTTON_LEFT, ctrl_pressed)
 	elif mouse_event.button_index == MOUSE_BUTTON_RIGHT and mouse_event.pressed:
 		accept_event()
-		clicked.emit(self, MOUSE_BUTTON_RIGHT)
+		clicked.emit(self, MOUSE_BUTTON_RIGHT, mouse_event.ctrl_pressed)
 
 
 func _get_drag_data(_at_position: Vector2) -> Variant:
 	if item_data == null or slot_index < 0:
 		return null
-	if not _left_press_pending:
+	if not _left_press_pending or _left_ctrl_pressed:
 		return null
 	if panel != null and panel.has_held_stack():
 		return null

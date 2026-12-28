@@ -6,12 +6,12 @@ extends Control
 ## description box with the item's name and description.
 ##
 ## Stacks can be moved by dragging a slot, or by clicking: left click picks up
-## the whole stack, right click picks up one unit, and the next click drops the
-## held stack (left click drops all, right click drops one unit into an empty
-## slot while keeping the rest held). Right-clicking another slot with the same
-## item picks up one more unit into the held stack. Clicking the Trash slot
-## while holding discards the held stack, and clicking outside returns it to
-## its original slot.
+## the whole stack, ctrl + left click picks up one unit, and the next click
+## drops the held stack (left click drops all, ctrl + left click drops one unit
+## into an empty slot while keeping the rest held). Ctrl + left-clicking
+## another slot with the same item picks up one more unit into the held stack.
+## Clicking the Trash slot while holding discards the held stack, and clicking
+## outside returns it to its original slot.
 
 ## Scene used for each stack slot. Must have a script extending [InventorySlot]
 ## with a [code]setup(item, quantity)[/code] method and hover/click signals.
@@ -232,20 +232,22 @@ func _on_slot_unhovered(_slot: InventorySlot) -> void:
 	_hide_description()
 
 
-func _on_slot_clicked(slot: InventorySlot, button_index: int) -> void:
+func _on_slot_clicked(slot: InventorySlot, button_index: int, ctrl_pressed: bool) -> void:
 	if manager == null or slot == null:
 		return
+	if button_index != MOUSE_BUTTON_LEFT:
+		return
 	if has_held_stack():
-		if button_index == MOUSE_BUTTON_RIGHT and _try_add_unit_to_held(slot.slot_index):
+		if ctrl_pressed and _try_add_unit_to_held(slot.slot_index):
 			return
-		_drop_held_on_slot(slot.slot_index, button_index)
+		_drop_held_on_slot(slot.slot_index, ctrl_pressed)
 	else:
-		_pick_up_from_slot(slot.slot_index, button_index)
+		_pick_up_from_slot(slot.slot_index, ctrl_pressed)
 
 
-## Right-clicking a slot holding the same item adds one unit to the held stack.
-## Returns true when the click was consumed by the held stack (including when
-## the held stack is already at max_stack and cannot take another unit).
+## Ctrl + left-clicking a slot holding the same item adds one unit to the held
+## stack. Returns true when the click was consumed by the held stack (including
+## when the held stack is already at max_stack and cannot take another unit).
 func _try_add_unit_to_held(index: int) -> bool:
 	if manager == null or not has_held_stack():
 		return false
@@ -266,13 +268,13 @@ func _try_add_unit_to_held(index: int) -> bool:
 	return true
 
 
-func _pick_up_from_slot(index: int, button_index: int) -> void:
+func _pick_up_from_slot(index: int, unit_only: bool) -> void:
 	if manager == null or index < 0 or index >= manager.inventory.size():
 		return
 	var stack: InvStack = manager.inventory[index]
 	if stack == null or stack.item == null or stack.quantity <= 0:
 		return
-	var take_quantity := stack.quantity if button_index == MOUSE_BUTTON_LEFT else 1
+	var take_quantity := 1 if unit_only else stack.quantity
 	var partial := take_quantity < stack.quantity
 	var taken := manager.take_from_slot(index, take_quantity)
 	if taken == null:
@@ -280,14 +282,14 @@ func _pick_up_from_slot(index: int, button_index: int) -> void:
 	_set_held(taken, index, partial)
 
 
-func _drop_held_on_slot(index: int, button_index: int) -> void:
+func _drop_held_on_slot(index: int, unit_only: bool) -> void:
 	if not has_held_stack() or manager == null or index < 0:
 		return
 	if manager.max_capacity > 0 and index >= manager.max_capacity:
 		return
 	var item := held_stack.item
 	var held_quantity := held_stack.quantity
-	var amount := 1 if button_index == MOUSE_BUTTON_RIGHT else held_quantity
+	var amount := 1 if unit_only else held_quantity
 	var origin := held_origin_index
 	var partial := held_is_partial
 
@@ -302,8 +304,8 @@ func _drop_held_on_slot(index: int, button_index: int) -> void:
 
 	var placed := manager.add_to_slot(index, item, amount)
 	var remaining := held_quantity - placed
-	if button_index == MOUSE_BUTTON_RIGHT and not target_occupied and remaining > 0:
-		# Right-clicking an empty slot places one unit and keeps holding the rest.
+	if unit_only and not target_occupied and remaining > 0:
+		# Ctrl + left-clicking an empty slot places one unit and keeps holding the rest.
 		held_stack.quantity = remaining
 		_update_held_preview()
 		return

@@ -9,9 +9,9 @@ func run(t) -> void:
 	await _test_panel_slots(t)
 	await _test_panel_interactions(t)
 	await _test_click_left_hold(t)
-	await _test_click_right_unit(t)
-	await _test_right_click_gathers_units(t)
-	await _test_right_click_empty_keeps_holding(t)
+	await _test_ctrl_click_unit(t)
+	await _test_ctrl_click_gathers_units(t)
+	await _test_ctrl_click_empty_keeps_holding(t)
 	await _test_click_merge_and_swap(t)
 	await _test_click_trash_and_cancel(t)
 	await _test_tooltip(t)
@@ -50,6 +50,19 @@ func _right_click(slot: InventorySlot) -> void:
 	press.button_index = MOUSE_BUTTON_RIGHT
 	press.pressed = true
 	slot._gui_input(press)
+
+
+func _ctrl_left_click(slot: InventorySlot) -> void:
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	press.ctrl_pressed = true
+	slot._gui_input(press)
+	var release := InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_LEFT
+	release.pressed = false
+	release.ctrl_pressed = true
+	slot._gui_input(release)
 
 
 func _make_panel(t) -> InventoryPanel:
@@ -202,7 +215,7 @@ func _test_click_left_hold(t) -> void:
 	await t.process_frame
 
 
-func _test_click_right_unit(t) -> void:
+func _test_ctrl_click_unit(t) -> void:
 	var potion := _make_item(&"potion", "Potion", 5)
 	var inv := InventoryManager.new()
 	inv.max_capacity = 4
@@ -215,8 +228,13 @@ func _test_click_right_unit(t) -> void:
 	var slot0: InventorySlot = panel.slots_container.get_child(0)
 	_right_click(slot0)
 	await t.process_frame
-	t.check(panel.has_held_stack(), "right click picks up one unit")
-	t.check_eq(panel.held_stack.quantity, 1, "right click holds a single unit")
+	t.check(not panel.has_held_stack(), "plain right click no longer picks up a unit")
+	t.check_eq(inv.inventory[0].quantity, 4, "plain right click leaves stack untouched")
+
+	_ctrl_left_click(slot0)
+	await t.process_frame
+	t.check(panel.has_held_stack(), "ctrl+left click picks up one unit")
+	t.check_eq(panel.held_stack.quantity, 1, "ctrl+left click holds a single unit")
 	t.check(panel.held_is_partial, "unit pickup is marked partial")
 	t.check_eq(inv.inventory[0].quantity, 3, "source stack keeps the rest")
 	var count := panel.held_preview.get_node("Content/QuantityLabel") as Label
@@ -234,7 +252,7 @@ func _test_click_right_unit(t) -> void:
 	await t.process_frame
 
 
-func _test_right_click_gathers_units(t) -> void:
+func _test_ctrl_click_gathers_units(t) -> void:
 	var potion := _make_item(&"potion", "Potion", 5)
 	var inv := InventoryManager.new()
 	inv.max_capacity = 4
@@ -245,20 +263,20 @@ func _test_right_click_gathers_units(t) -> void:
 	panel.bind(inv)
 	await t.process_frame
 
-	_right_click(panel.slots_container.get_child(0) as InventorySlot)
+	_ctrl_left_click(panel.slots_container.get_child(0) as InventorySlot)
 	await t.process_frame
-	t.check_eq(panel.held_stack.quantity, 1, "first right click holds one unit")
+	t.check_eq(panel.held_stack.quantity, 1, "first ctrl+left click holds one unit")
 
-	_right_click(panel.slots_container.get_child(0) as InventorySlot)
+	_ctrl_left_click(panel.slots_container.get_child(0) as InventorySlot)
 	await t.process_frame
-	t.check_eq(panel.held_stack.quantity, 2, "right clicking same slot picks another unit")
+	t.check_eq(panel.held_stack.quantity, 2, "ctrl+left clicking same slot picks another unit")
 	t.check_eq(inv.inventory[0].quantity, 1, "origin stack loses another unit")
 	var count := panel.held_preview.get_node("Content/QuantityLabel") as Label
 	t.check_eq(count.text, "2", "held preview updates gathered quantity")
 
-	_right_click(panel.slots_container.get_child(2) as InventorySlot)
+	_ctrl_left_click(panel.slots_container.get_child(2) as InventorySlot)
 	await t.process_frame
-	t.check_eq(panel.held_stack.quantity, 3, "right clicking another same-item slot picks another unit")
+	t.check_eq(panel.held_stack.quantity, 3, "ctrl+left clicking another same-item slot picks another unit")
 	t.check_eq(inv.inventory[2].quantity, 2, "other same-item stack loses one unit")
 	count = panel.held_preview.get_node("Content/QuantityLabel") as Label
 	t.check_eq(count.text, "3", "preview reflects all gathered units")
@@ -287,26 +305,26 @@ func _test_right_click_gathers_units(t) -> void:
 	cap_panel.bind(capped)
 	await t.process_frame
 
-	_right_click(cap_panel.slots_container.get_child(0) as InventorySlot)
+	_ctrl_left_click(cap_panel.slots_container.get_child(0) as InventorySlot)
 	await t.process_frame
-	_right_click(cap_panel.slots_container.get_child(1) as InventorySlot)
+	_ctrl_left_click(cap_panel.slots_container.get_child(1) as InventorySlot)
 	await t.process_frame
-	_right_click(cap_panel.slots_container.get_child(1) as InventorySlot)
+	_ctrl_left_click(cap_panel.slots_container.get_child(1) as InventorySlot)
 	await t.process_frame
 	t.check_eq(cap_panel.held_stack.quantity, 3, "gathering fills up to max_stack")
 	t.check_eq(capped.inventory.size(), 1, "fully gathered trailing stack is trimmed")
 	t.check_eq(capped.inventory[0].quantity, 1, "first source keeps its remaining unit")
-	_right_click(cap_panel.slots_container.get_child(0) as InventorySlot)
+	_ctrl_left_click(cap_panel.slots_container.get_child(0) as InventorySlot)
 	await t.process_frame
 	t.check_eq(cap_panel.held_stack.quantity, 3, "held stack never exceeds max_stack")
 	t.check_eq(capped.inventory[0].quantity, 1, "source untouched when held stack is full")
-	t.check(cap_panel.has_held_stack(), "right click on same item when full keeps holding")
+	t.check(cap_panel.has_held_stack(), "ctrl+left click on same item when full keeps holding")
 
 	cap_panel.queue_free()
 	await t.process_frame
 
 
-func _test_right_click_empty_keeps_holding(t) -> void:
+func _test_ctrl_click_empty_keeps_holding(t) -> void:
 	var potion := _make_item(&"potion", "Potion", 5)
 	var inv := InventoryManager.new()
 	inv.max_capacity = 4
@@ -320,9 +338,9 @@ func _test_right_click_empty_keeps_holding(t) -> void:
 	await t.process_frame
 	t.check_eq(panel.held_stack.quantity, 4, "left click holds full stack")
 
-	_right_click(panel.slots_container.get_child(2) as InventorySlot)
+	_ctrl_left_click(panel.slots_container.get_child(2) as InventorySlot)
 	await t.process_frame
-	t.check(panel.has_held_stack(), "right click on empty slot keeps holding")
+	t.check(panel.has_held_stack(), "ctrl+left click on empty slot keeps holding")
 	t.check_eq(panel.held_stack.quantity, 3, "held stack loses one unit")
 	t.check(inv.inventory[2] != null and inv.inventory[2].item == potion, "empty slot receives the item")
 	t.check_eq(inv.inventory[2].quantity, 1, "empty slot receives exactly one unit")
@@ -330,9 +348,9 @@ func _test_right_click_empty_keeps_holding(t) -> void:
 	var count := panel.held_preview.get_node("Content/QuantityLabel") as Label
 	t.check_eq(count.text, "3", "held preview updates after placing one unit")
 
-	_right_click(panel.slots_container.get_child(3) as InventorySlot)
+	_ctrl_left_click(panel.slots_container.get_child(3) as InventorySlot)
 	await t.process_frame
-	t.check_eq(panel.held_stack.quantity, 2, "right click places another single unit")
+	t.check_eq(panel.held_stack.quantity, 2, "ctrl+left click places another single unit")
 	t.check_eq(inv.inventory[3].quantity, 1, "second empty slot receives one unit")
 
 	panel.cancel_held_stack()
@@ -356,7 +374,7 @@ func _test_right_click_empty_keeps_holding(t) -> void:
 
 	_left_click(last_panel.slots_container.get_child(0) as InventorySlot)
 	await t.process_frame
-	_right_click(last_panel.slots_container.get_child(2) as InventorySlot)
+	_ctrl_left_click(last_panel.slots_container.get_child(2) as InventorySlot)
 	await t.process_frame
 	t.check(not last_panel.has_held_stack(), "placing last unit ends holding")
 	t.check(last_panel.held_preview == null, "held preview removed after last unit")
@@ -409,10 +427,10 @@ func _test_click_merge_and_swap(t) -> void:
 	t.check(swap_inv.inventory[0].item == coin and swap_inv.inventory[0].quantity == 10, "target stack swapped into origin")
 	t.check_eq(swap_inv.count_item(potion), 2, "swap preserves held item count")
 
-	# A single unit picked with right click cannot swap with a different stack.
+	# A single unit picked with ctrl+left click cannot swap with a different stack.
 	swap_inv.add_to_slot(2, potion, 4)
 	await t.process_frame
-	_right_click(swap_panel.slots_container.get_child(2) as InventorySlot)
+	_ctrl_left_click(swap_panel.slots_container.get_child(2) as InventorySlot)
 	await t.process_frame
 	_left_click(swap_panel.slots_container.get_child(0) as InventorySlot)
 	await t.process_frame
@@ -444,15 +462,15 @@ func _test_click_trash_and_cancel(t) -> void:
 	t.check_eq(inv.count_item(coin), 5, "trash click leaves other items untouched")
 	t.check(panel.held_preview == null, "trash click hides held preview")
 
-	_right_click(panel.slots_container.get_child(1) as InventorySlot)
+	_ctrl_left_click(panel.slots_container.get_child(1) as InventorySlot)
 	await t.process_frame
-	t.check_eq(panel.held_stack.quantity, 1, "right click grabs one coin")
+	t.check_eq(panel.held_stack.quantity, 1, "ctrl+left click grabs one coin")
 	panel.trash_slot.clicked.emit()
 	await t.process_frame
 	t.check(not panel.has_held_stack(), "trash click discards held unit")
 	t.check_eq(inv.inventory[1].quantity, 4, "source stack keeps remaining coins")
 
-	_right_click(panel.slots_container.get_child(1) as InventorySlot)
+	_ctrl_left_click(panel.slots_container.get_child(1) as InventorySlot)
 	await t.process_frame
 	panel.cancel_held_stack()
 	await t.process_frame

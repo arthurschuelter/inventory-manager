@@ -18,10 +18,7 @@ func _ready() -> void:
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mouse_event := event as InputEventMouseButton
-		if mouse_event.pressed and (
-			mouse_event.button_index == MOUSE_BUTTON_LEFT
-			or mouse_event.button_index == MOUSE_BUTTON_RIGHT
-		):
+		if mouse_event.pressed and mouse_event.button_index == MOUSE_BUTTON_LEFT:
 			accept_event()
 			clicked.emit()
 

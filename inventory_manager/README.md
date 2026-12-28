@@ -35,13 +35,13 @@ Instance `ui/inventory_panel.tscn` and call `inventory_panel.bind(inventory)`.
   `slot_scene` can be overridden.
 - Slots show icons and stack quantities. Drag a filled slot onto another slot
   to move or swap stacks, or onto the Trash slot to remove the whole stack.
-- Click interactions: left click grabs the whole stack, right click grabs one
-  unit, and the next click drops it (left click drops all, right click drops
-  one; into an empty slot, right click keeps holding the rest). Right-clicking
-  another slot with the same item adds another unit to the held stack (up to
-  `max_stack`). While holding or dragging, the icon and quantity follow the
-  cursor at its bottom-right. Clicking the Trash slot discards the held stack;
-  clicking outside returns it to its original slot.
+- Click interactions: left click grabs the whole stack, ctrl + left click
+  grabs one unit, and the next click drops it (left click drops all,
+  ctrl + left click drops one; into an empty slot, it keeps holding the rest).
+  Ctrl + left-clicking another slot with the same item adds another unit to
+  the held stack (up to `max_stack`). While holding or dragging, the icon and
+  quantity follow the cursor at its bottom-right. Clicking the Trash slot
+  discards the held stack; clicking outside returns it to its original slot.
 - Hovering shows an item name/description tooltip that follows the cursor;
   the Sort button calls `sort_inventory()`.
 
