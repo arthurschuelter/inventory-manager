@@ -1,0 +1,18 @@
+# Inventory Manager
+
+Reusable inventory module for Godot 4.8+ with an optional grid UI, plus a demo
+project showing it in use.
+
+- **Package:** [`inventory_manager/`](inventory_manager/) — copy this folder
+  into your project. See [`inventory_manager/README.md`](inventory_manager/README.md)
+  for setup, API, UI, and save/load docs.
+- **Demo:** [`demo/`](demo/) — playable example with a 4×8 grid, drag-and-drop
+  reordering, trash slot, item tooltips, stacking, and pause menu integration.
+- **Changelog:** [`inventory_manager/CHANGELOG.md`](inventory_manager/CHANGELOG.md)
+- **License:** MIT — [`inventory_manager/LICENSE`](inventory_manager/LICENSE)
+
+Run the demo with Godot 4.8+:
+
+```bash
+godot --path .
+```
