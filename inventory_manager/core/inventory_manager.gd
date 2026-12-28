@@ -105,6 +105,21 @@ func remove_item(item: InvItemData, quantity: int = 1) -> bool:
 	return true
 
 
+## Removes the entire stack at [param index] (for example when dropped on a
+## trash slot). Returns false if the slot is empty or out of bounds.
+func remove_slot(index: int) -> bool:
+	if index < 0 or index >= inventory.size():
+		return false
+	var stack: InvStack = inventory[index]
+	if not _is_occupied(stack):
+		return false
+	inventory[index] = null
+	_trim_trailing_empty()
+	item_removed.emit(stack.item, stack.quantity)
+	inventory_changed.emit()
+	return true
+
+
 ## Moves the stack at [param from_index] to [param to_index]. If the target
 ## slot is occupied, the two stacks swap places. Empty slots are preserved so
 ## items can be arranged anywhere in the grid. Returns false if [param from_index]

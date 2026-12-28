@@ -12,7 +12,8 @@ extends Control
 @export_range(1, 20) var columns: int = 8
 
 @onready var slots_container: GridContainer = $Content/Layout/Column/Slots
-@onready var sort_button: Button = $Content/Layout/Column/SortButton
+@onready var sort_button: Button = $Content/Layout/Column/Actions/SortButton
+@onready var trash_slot: InventoryTrashSlot = $Content/Layout/Column/Actions/TrashSlot
 @onready var description_box: PanelContainer = $DescriptionBox
 @onready var description_margin: MarginContainer = $DescriptionBox/Margin
 @onready var description_name: Label = $DescriptionBox/Margin/Layout/NameLabel
@@ -25,6 +26,7 @@ var manager: InventoryManager = null
 func _ready() -> void:
 	slots_container.columns = columns
 	sort_button.pressed.connect(_on_sort_pressed)
+	trash_slot.item_dropped.connect(_on_trash_dropped)
 	visibility_changed.connect(_on_visibility_changed)
 	description_box.visible = false
 	refresh()
@@ -151,6 +153,11 @@ func _on_slot_unhovered(_slot: InventorySlot) -> void:
 func _on_slot_dropped(from_index: int, to_index: int) -> void:
 	if manager != null:
 		manager.move_item(from_index, to_index)
+
+
+func _on_trash_dropped(from_index: int) -> void:
+	if manager != null:
+		manager.remove_slot(from_index)
 
 
 func _hide_description() -> void:
