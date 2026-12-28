@@ -1,9 +1,10 @@
 [gd_scene format=3 uid="uid://c2hbbb0vvc6kt"]
 
-[ext_resource type="PackedScene" uid="uid://b5iwrdjgr1c44" path="res://scenes/player.tscn" id="1_o5qli"]
-[ext_resource type="Script" uid="uid://dhw6s3mdadjja" path="res://scenes/main.gd" id="1_sugp2"]
-[ext_resource type="PackedScene" uid="uid://bq1h05hwk0kev" path="res://scenes/item.tscn" id="2_jyhfs"]
-[ext_resource type="PackedScene" uid="uid://ppdp8a28k8ih" path="res://scenes/ui/pause_menu.tscn" id="4_jyhfs"]
+[ext_resource type="PackedScene" uid="uid://b5iwrdjgr1c44" path="res://demo/scenes/player.tscn" id="1_o5qli"]
+[ext_resource type="Script" uid="uid://dhw6s3mdadjja" path="res://demo/scenes/main.gd" id="1_sugp2"]
+[ext_resource type="PackedScene" uid="uid://bq1h05hwk0kev" path="res://demo/scenes/item_pickup.tscn" id="2_jyhfs"]
+[ext_resource type="PackedScene" uid="uid://ppdp8a28k8ih" path="res://demo/scenes/ui/pause_menu.tscn" id="4_jyhfs"]
+[ext_resource type="Resource" uid="uid://1x5vw7evvusk" path="res://demo/items/potion.tres" id="5_potion"]
 
 [node name="main" type="Node2D" unique_id=655097874]
 script = ExtResource("1_sugp2")
@@ -17,12 +18,12 @@ metadata/_edit_lock_ = true
 [node name="Player" parent="." unique_id=920943024 instance=ExtResource("1_o5qli")]
 position = Vector2(136, 78)
 
-[node name="Item" parent="." unique_id=898083598 instance=ExtResource("2_jyhfs")]
+[node name="ItemCoin" parent="." unique_id=898083598 instance=ExtResource("2_jyhfs")]
 position = Vector2(107, 112)
 
 [node name="ItemPotion" parent="." unique_id=899255431 instance=ExtResource("2_jyhfs")]
 position = Vector2(177, 112)
-description = "Potion"
+data = ExtResource("5_potion")
 
 [node name="Sprite2D" parent="ItemPotion" index="0" unique_id=1693135073]
 frame = 0

@@ -1,0 +1,26 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://inventory_manager/ui/inventory_panel.gd" id="1_panel"]
+[ext_resource type="PackedScene" path="res://inventory_manager/ui/inventory_slot.tscn" id="2_slot"]
+
+[node name="InventoryPanel" type="VBoxContainer"]
+custom_minimum_size = Vector2(100, 0)
+size_flags_horizontal = 3
+script = ExtResource("1_panel")
+slot_scene = ExtResource("2_slot")
+
+[node name="TitleLabel" type="Label" parent="."]
+layout_mode = 2
+text = "Inventory"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Slots" type="VBoxContainer" parent="."]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="SortButton" type="Button" parent="."]
+custom_minimum_size = Vector2(40, 15)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Sort"

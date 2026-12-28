@@ -1,8 +1,7 @@
 [gd_scene format=3 uid="uid://b5iwrdjgr1c44"]
 
-[ext_resource type="Texture2D" uid="uid://clwm4hbgn0iro" path="res://assets/sprites/16x16-isometric-boy.png" id="1_3uyx6"]
-[ext_resource type="Script" uid="uid://bfty6hgjm766v" path="res://scenes/player.gd" id="1_qhqgy"]
-[ext_resource type="Script" uid="uid://cwj11157whijp" path="res://assets/InventoryManager/inventory_manager.gd" id="3_06baw"]
+[ext_resource type="Texture2D" uid="uid://clwm4hbgn0iro" path="res://demo/assets/sprites/16x16-isometric-boy.png" id="1_3uyx6"]
+[ext_resource type="Script" uid="uid://bfty6hgjm766v" path="res://demo/scenes/player.gd" id="1_qhqgy"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_yvbpl"]
 atlas = ExtResource("1_3uyx6")
@@ -168,7 +167,3 @@ frame_progress = 0.45971364
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=768927708]
 shape = SubResource("RectangleShape2D_kga1q")
-
-[node name="InventoryManager" type="Node" parent="." unique_id=1677570282]
-script = ExtResource("3_06baw")
-max_capacity = 5

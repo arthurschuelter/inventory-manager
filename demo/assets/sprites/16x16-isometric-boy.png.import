@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dia377gvaawyh"
-path="res://.godot/imported/items.png-bbdc37fb0594eb66b996033d9edd41a1.ctex"
+uid="uid://clwm4hbgn0iro"
+path="res://.godot/imported/16x16-isometric-boy.png-4090015191e9b604731aef73fb2cb88c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/items.png"
-dest_files=["res://.godot/imported/items.png-bbdc37fb0594eb66b996033d9edd41a1.ctex"]
+source_file="res://demo/assets/sprites/16x16-isometric-boy.png"
+dest_files=["res://.godot/imported/16x16-isometric-boy.png-4090015191e9b604731aef73fb2cb88c.ctex"]
 
 [params]
 
