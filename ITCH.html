@@ -1,0 +1,46 @@
+<p>A small, reusable grid inventory for Godot 4.8+, with a tiny demo scene to try it out.</p>
+
+<p>This isn't a game. It's a simple inventory system I built as a learning project and as a starting point for my own games. The demo is a single screen: walk around, pick up potions and coins, and manage them in a 4×8 inventory grid.</p>
+
+<h2>Controls</h2>
+
+<p><strong>In the world</strong></p>
+<ul>
+  <li><strong>WASD</strong> or <strong>arrow keys</strong>: move</li>
+  <li><strong>Space</strong>: pick up the item you're standing on (pickups stay in place, so you can collect the same one again to test stacking and capacity)</li>
+  <li><strong>Esc</strong> or <strong>Enter</strong>: pause and open the inventory (press again to close)</li>
+</ul>
+
+<p><strong>In the inventory</strong></p>
+<ul>
+  <li><strong>Drag and drop</strong> a stack onto another slot to move it, or to swap it with what's there</li>
+  <li><strong>Left click</strong> picks up a whole stack, and the next left click puts it down</li>
+  <li><strong>Ctrl + left click</strong> picks up a single item. Ctrl + left click other slots with the same item to add more to the stack you're holding, or an empty slot to put down one item at a time</li>
+  <li><strong>Right click</strong> a stack for a menu with Use, Equip, Drop, and Cancel (only the potion can be used; the demo just logs the action)</li>
+  <li><strong>Trash slot</strong>: drop or click a stack here to delete it</li>
+  <li><strong>Drop slot</strong>: drop or click a stack here to drop it back into the world at your feet</li>
+  <li><strong>Sort</strong> button: sorts and compacts the inventory</li>
+  <li>Hover over an item to see its name and description</li>
+</ul>
+
+<p>Your inventory is saved automatically and comes back the next time you open the demo.</p>
+
+<h2>What's included</h2>
+<ul>
+  <li>Slot-based inventory with stacking, per-item stack limits, and a capacity limit</li>
+  <li>An optional grid UI with drag and drop, click-to-move, tooltips, a right-click menu, trash and drop slots, and sorting</li>
+  <li>Items defined in a JSON data file instead of hardcoded</li>
+  <li>Save and load to JSON</li>
+  <li>Signals for every change, so your game can react to them</li>
+  <li>A headless test suite</li>
+</ul>
+
+<h2>Using it in your own project</h2>
+
+<p>The source includes an <code>inventory_manager/</code> folder you can copy into any Godot 4.8+ project. The core has no dependencies on the demo, and the UI is optional. Setup and API docs are in the folder's README.</p>
+
+<h2>Credits and license</h2>
+
+<p>Made with Godot 4.8. The code is released under the MIT license.</p>
+
+<p>Font: JetBrains Mono (SIL Open Font License).</p>
