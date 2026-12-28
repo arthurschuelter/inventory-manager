@@ -18,6 +18,7 @@ func _test_input_actions(t) -> void:
 		&"move_right": [KEY_D, KEY_RIGHT],
 		&"move_up": [KEY_W, KEY_UP],
 		&"move_down": [KEY_S, KEY_DOWN],
+		&"pause": [KEY_ENTER, KEY_ESCAPE],
 	}
 	for action: StringName in expected.keys():
 		t.check(InputMap.has_action(action), "%s action exists" % String(action))
@@ -73,6 +74,9 @@ func _test_drop_spawns_at_player(t) -> void:
 			original_pickups.append(child)
 
 	var player: Player = main.player
+	t.check(original_pickups.size() > 0, "main scene has world pickups")
+	for pickup: ItemPickup in original_pickups:
+		t.check(pickup.get_index() < player.get_index(), "%s draws below the player" % pickup.name)
 	player.position = Vector2(42.0, 84.0)
 	var potion: InvItemData = load("res://demo/items/potion.tres")
 	player.inventory_manager.add_item(potion, 3)
@@ -91,6 +95,8 @@ func _test_drop_spawns_at_player(t) -> void:
 		t.check_eq(dropped.position, player.position, "dropped pickup spawns at the player's position")
 		t.check(dropped.data == potion, "dropped pickup keeps the item data")
 		t.check_eq(dropped.quantity, 3, "dropped pickup keeps the stack quantity")
+		t.check(dropped.get_index() < player.get_index(), "dropped pickup draws below the player")
+		t.check(dropped.get_index() < main.get_node("UI").get_index(), "dropped pickup draws below the UI")
 	t.check(not player.inventory_manager.has_item(potion), "dropped stack leaves the inventory")
 
 	main.queue_free()

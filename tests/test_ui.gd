@@ -10,6 +10,7 @@ func run(t) -> void:
 	await _test_panel_interactions(t)
 	await _test_click_left_hold(t)
 	await _test_ctrl_click_unit(t)
+	await _test_macos_ctrl_click_unit(t)
 	await _test_ctrl_click_gathers_units(t)
 	await _test_ctrl_click_empty_keeps_holding(t)
 	await _test_click_merge_and_swap(t)
@@ -65,6 +66,53 @@ func _ctrl_left_click(slot: InventorySlot) -> void:
 	release.pressed = false
 	release.ctrl_pressed = true
 	slot._gui_input(release)
+
+
+## Simulates macOS, which reports ctrl + left click as a right-button press and
+## release with ctrl held. [param release_ctrl] mimics letting go of ctrl first.
+func _mac_ctrl_click(slot: InventorySlot, release_ctrl: bool = true) -> void:
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_RIGHT
+	press.pressed = true
+	press.ctrl_pressed = true
+	slot._gui_input(press)
+	var release := InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_RIGHT
+	release.pressed = false
+	release.ctrl_pressed = release_ctrl
+	slot._gui_input(release)
+
+
+func _test_macos_ctrl_click_unit(t) -> void:
+	var potion := _make_item(&"potion", "Potion", 5)
+	var inv := InventoryManager.new()
+	inv.max_capacity = 4
+	inv.add_to_slot(0, potion, 4)
+
+	var panel := _make_panel(t)
+	panel.bind(inv)
+	await t.process_frame
+
+	var slot0: InventorySlot = panel.slots_container.get_child(0)
+	_mac_ctrl_click(slot0)
+	await t.process_frame
+	t.check(not panel.context_menu.visible, "macOS ctrl+click does not open the context menu")
+	t.check(panel.has_held_stack(), "macOS ctrl+click picks up a unit")
+	t.check_eq(panel.held_stack.quantity, 1, "macOS ctrl+click holds a single unit")
+	t.check_eq(inv.inventory[0].quantity, 3, "macOS ctrl+click leaves the rest")
+
+	_mac_ctrl_click(panel.slots_container.get_child(0) as InventorySlot, false)
+	await t.process_frame
+	t.check_eq(panel.held_stack.quantity, 2, "macOS ctrl+click completes when ctrl is released first")
+
+	_left_click(panel.slots_container.get_child(1) as InventorySlot)
+	await t.process_frame
+	_right_click(panel.slots_container.get_child(0) as InventorySlot)
+	await t.process_frame
+	t.check(panel.context_menu.visible, "plain right click still opens the context menu")
+
+	panel.queue_free()
+	await t.process_frame
 
 
 func _make_panel(t) -> InventoryPanel:
@@ -541,11 +589,15 @@ func _test_drop_slot(t) -> void:
 
 func _test_context_menu(t) -> void:
 	var potion := _make_item(&"potion", "Potion", 5)
+	potion.usable = true
 	var coin := _make_item(&"coin", "Coin", 100)
+	coin.equipable = true
+	var rock := _make_item(&"rock", "Rock", 10)
 	var inv := InventoryManager.new()
 	inv.max_capacity = 4
 	inv.add_to_slot(0, potion, 3)
 	inv.add_to_slot(1, coin, 2)
+	inv.add_to_slot(2, rock, 1)
 
 	var panel := _make_panel(t)
 	panel.bind(inv)
@@ -575,6 +627,13 @@ func _test_context_menu(t) -> void:
 	t.check(menu.visible, "right click on occupied slot opens context menu")
 	t.check_eq(panel.context_slot_index, 0, "context menu targets right-clicked slot")
 	t.check(not panel.description_box.visible, "opening context menu hides tooltip")
+	var slot1: InventorySlot = panel.slots_container.get_child(1)
+	slot1.hovered.emit(slot1)
+	t.check(not panel.description_box.visible, "hovering another slot keeps tooltip hidden while menu is open")
+	t.check(not (menu.options.get_node("Use") as Button).disabled, "use enabled for usable item")
+	t.check((menu.options.get_node("Equip") as Button).disabled, "equip disabled for non-equipable item")
+	t.check(not (menu.options.get_node("Drop") as Button).disabled, "drop always enabled")
+	t.check(not (menu.options.get_node("Cancel") as Button).disabled, "cancel always enabled")
 
 	var viewport_size: Vector2 = panel.get_viewport_rect().size
 	menu.open_at(viewport_size + Vector2(100.0, 100.0))
@@ -600,11 +659,23 @@ func _test_context_menu(t) -> void:
 
 	_right_click(panel.slots_container.get_child(1) as InventorySlot)
 	await t.process_frame
+	t.check((menu.options.get_node("Use") as Button).disabled, "use disabled for non-usable item")
+	t.check(not (menu.options.get_node("Equip") as Button).disabled, "equip enabled for equipable item")
 	(menu.options.get_node("Equip") as Button).pressed.emit()
 	await t.process_frame
 	t.check_eq(actions.size(), 2, "equip emits an action")
 	t.check(actions[1][0] == coin and actions[1][1] == &"equip", "equip forwards item and action")
 	t.check_eq(inv.inventory[1].quantity, 2, "equip leaves inventory unchanged by default")
+
+	_right_click(panel.slots_container.get_child(2) as InventorySlot)
+	await t.process_frame
+	t.check((menu.options.get_node("Use") as Button).disabled, "use disabled for plain item")
+	t.check((menu.options.get_node("Equip") as Button).disabled, "equip disabled for plain item")
+	panel._on_context_action_selected(&"use")
+	t.check_eq(actions.size(), 2, "unsupported action is not emitted")
+	t.check(not menu.visible, "unsupported action still closes menu")
+	inv.remove_slot(2)
+	await t.process_frame
 
 	_right_click(panel.slots_container.get_child(1) as InventorySlot)
 	await t.process_frame
@@ -678,13 +749,15 @@ func _test_tooltip(t) -> void:
 
 	panel._position_description_at(Vector2(100.0, 50.0))
 	t.check_eq(box.global_position, Vector2(104.0, 54.0), "tooltip top-left offset 4px from cursor")
+	panel._position_description_at(Vector2(100.25, 50.75))
+	t.check_eq(box.global_position, Vector2(104.0, 54.0), "tooltip snaps sub-pixel cursor to whole pixels")
 
 	var viewport_size: Vector2 = panel.get_viewport_rect().size
 	panel._position_description_at(viewport_size + Vector2(100.0, 100.0))
 	var expected := Vector2(
 		viewport_size.x - box.size.x,
 		viewport_size.y - box.size.y
-	)
+	).floor()
 	t.check_eq(box.global_position, expected, "tooltip clamps to viewport edges")
 
 	slot0.unhovered.emit(slot0)

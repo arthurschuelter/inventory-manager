@@ -25,9 +25,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Right-click context menu on occupied slots with Use, Equip, Drop, and Cancel
   options. Use/Equip emit `InventoryPanel.context_action_selected(item, action)`;
   Drop emits `item_dropped`; Cancel or clicking outside closes the menu.
-- Tooltip is hidden while holding a stack or while the context menu is open.
+- Tooltip is hidden while holding a stack or while the context menu is open,
+  including when hovering other slots with the menu open.
+- `InvItemData.usable` and `InvItemData.equipable` flags (default `false`) plus
+  `InvItemData.supports_action()`. The context menu disables Use and Equip for
+  items that don't support them. The demo potion is usable.
+
+### Fixed
+
+- Ctrl + left click now picks up a single unit on macOS, which reports it as a
+  ctrl + right click; it no longer opens the context menu.
+- Tooltip and held-stack preview snap to whole pixels, removing jitter when
+  the cursor moves in sub-pixel steps on a scaled-up viewport.
+- Demo world pickups placed in the scene now draw beneath the player.
 
 ### Changed
+
+- `make test` runs the headless suite and also fails on GDScript errors.
+
+- Demo `pause` action also responds to Escape, in addition to Enter.
+- Demo drops spawn before the player in the scene tree, so pickups draw beneath
+  the player and the pause menu.
 
 - Demo player moves with WASD or the arrow keys through dedicated `move_left`,
   `move_right`, `move_up`, and `move_down` input actions.
