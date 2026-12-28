@@ -110,6 +110,55 @@ func remove_item(item: InvItemData, quantity: int = 1) -> bool:
 	return true
 
 
+## Removes up to [param quantity] from the stack at [param index] and returns
+## the taken stack, or null if the slot is empty or out of bounds. The returned
+## stack is detached from the inventory.
+func take_from_slot(index: int, quantity: int = 1) -> InvStack:
+	if quantity <= 0 or index < 0 or index >= inventory.size():
+		return null
+	var stack: InvStack = inventory[index]
+	if not _is_occupied(stack):
+		return null
+	var taken_quantity := mini(quantity, stack.quantity)
+	var taken := InvStack.new(stack.item, taken_quantity)
+	stack.quantity -= taken_quantity
+	if stack.quantity <= 0:
+		inventory[index] = null
+		_trim_trailing_empty()
+	item_removed.emit(taken.item, taken_quantity)
+	inventory_changed.emit()
+	return taken
+
+
+## Places up to [param quantity] of [param item] into [param index] and returns
+## the amount placed (0 if the slot holds a different item, is out of bounds,
+## or is full). An existing stack of the same item is merged up to
+## [member InvItemData.max_stack].
+func add_to_slot(index: int, item: InvItemData, quantity: int = 1) -> int:
+	if item == null or quantity <= 0 or item.max_stack <= 0 or index < 0:
+		return 0
+	if max_capacity > 0 and index >= max_capacity:
+		return 0
+	var stack: InvStack = inventory[index] if index < inventory.size() else null
+	if _is_occupied(stack):
+		if not _same_item(stack.item, item):
+			return 0
+		var placed := mini(maxi(0, item.max_stack - stack.quantity), quantity)
+		if placed <= 0:
+			return 0
+		stack.quantity += placed
+		item_added.emit(item, placed)
+		inventory_changed.emit()
+		return placed
+	var placed := mini(item.max_stack, quantity)
+	while inventory.size() <= index:
+		inventory.append(null)
+	inventory[index] = InvStack.new(item, placed)
+	item_added.emit(item, placed)
+	inventory_changed.emit()
+	return placed
+
+
 ## Removes the entire stack at [param index] (for example when dropped on a
 ## trash slot). Returns false if the slot is empty or out of bounds.
 func remove_slot(index: int) -> bool:

@@ -10,6 +10,7 @@ func run(t) -> void:
 	_test_remove_item(t)
 	_test_move_and_slots(t)
 	_test_remove_slot(t)
+	_test_slot_transactions(t)
 	_test_sort(t)
 	_test_signals(t)
 	_test_serialization(t)
@@ -183,6 +184,62 @@ func _test_remove_slot(t) -> void:
 	t.check(inv.inventory.is_empty(), "inventory trimmed after removing coin")
 	t.check(not inv.remove_slot(-1), "negative slot rejected")
 	t.check(not inv.remove_slot(0), "empty inventory slot rejected")
+
+
+func _test_slot_transactions(t) -> void:
+	var potion := _make_item(&"potion", "Potion", 3)
+	var coin := _make_item(&"coin", "Coin", 10)
+	var bad := _make_item(&"bad", "Bad", 0)
+	var inv := InventoryManager.new()
+	inv.max_capacity = 4
+	var added: Array = []
+	var removed: Array = []
+	var changed: Array = []
+	inv.item_added.connect(func(item: InvItemData, quantity: int) -> void:
+		added.append([item, quantity])
+	)
+	inv.item_removed.connect(func(item: InvItemData, quantity: int) -> void:
+		removed.append([item, quantity])
+	)
+	inv.inventory_changed.connect(func() -> void: changed.append(true))
+
+	t.check_eq(inv.add_to_slot(1, potion, 2), 2, "add_to_slot creates stack in specific slot")
+	t.check_eq(inv.inventory.size(), 2, "add_to_slot expands with gap for slot 1")
+	t.check_eq(inv.inventory[0], null, "slot 0 remains empty gap")
+	t.check_eq(inv.inventory[1].quantity, 2, "added quantity stored at slot 1")
+	t.check_eq(added.size(), 1, "add_to_slot emits item_added")
+	t.check(added[0][0] == potion and added[0][1] == 2, "item_added reports placed quantity")
+	t.check_eq(changed.size(), 1, "add_to_slot emits inventory_changed")
+
+	t.check_eq(inv.add_to_slot(1, potion, 3), 1, "add_to_slot merges up to max_stack")
+	t.check_eq(inv.inventory[1].quantity, 3, "stack capped at max_stack")
+	t.check_eq(inv.add_to_slot(1, coin, 1), 0, "add_to_slot rejects different item")
+	t.check_eq(inv.add_to_slot(2, coin, 5), 5, "add_to_slot creates separate stack")
+	t.check_eq(inv.add_to_slot(4, coin, 1), 0, "add_to_slot respects max_capacity")
+	t.check_eq(inv.add_to_slot(-1, coin, 1), 0, "add_to_slot rejects negative slot")
+	t.check_eq(inv.add_to_slot(0, null, 1), 0, "add_to_slot rejects null item")
+	t.check_eq(inv.add_to_slot(0, coin, 0), 0, "add_to_slot rejects zero quantity")
+	t.check_eq(inv.add_to_slot(0, bad, 1), 0, "add_to_slot rejects invalid max_stack")
+
+	var taken := inv.take_from_slot(1, 1)
+	t.check(taken != null and taken.item == potion and taken.quantity == 1, "take_from_slot returns partial stack")
+	t.check_eq(inv.inventory[1].quantity, 2, "take_from_slot leaves remainder")
+	t.check_eq(removed.size(), 1, "take_from_slot emits item_removed")
+	t.check(removed[0][0] == potion and removed[0][1] == 1, "item_removed reports taken quantity")
+	t.check_eq(taken.quantity, 1, "taken stack is detached")
+
+	taken = inv.take_from_slot(1, 5)
+	t.check(taken != null and taken.quantity == 2, "take_from_slot clamps to stack quantity")
+	t.check_eq(inv.inventory[1], null, "taking whole stack leaves empty slot")
+	t.check(inv.take_from_slot(0, 1) == null, "take_from_slot rejects empty slot")
+	t.check(inv.take_from_slot(-1, 1) == null, "take_from_slot rejects negative slot")
+	t.check(inv.take_from_slot(1, 0) == null, "take_from_slot rejects zero quantity")
+	t.check(inv.take_from_slot(99, 1) == null, "take_from_slot rejects out-of-bounds slot")
+
+	taken = inv.take_from_slot(2, 10)
+	t.check(taken != null and taken.item == coin and taken.quantity == 5, "take_from_slot takes whole coin stack")
+	t.check(inv.inventory.is_empty(), "taking last stack trims trailing empty slots")
+	t.check_eq(changed.size(), 6, "slot transactions emit change once per mutation")
 
 
 func _test_sort(t) -> void:

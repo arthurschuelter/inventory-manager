@@ -7,7 +7,8 @@ project showing it in use.
   into your project. See [`inventory_manager/README.md`](inventory_manager/README.md)
   for setup, API, UI, and save/load docs.
 - **Demo:** [`demo/`](demo/) — playable example with a 4×8 grid, drag-and-drop
-  reordering, trash slot, item tooltips, stacking, and pause menu integration.
+  and click-to-move reordering, trash slot, item tooltips, stacking, and pause
+  menu integration.
 - **Changelog:** [`inventory_manager/CHANGELOG.md`](inventory_manager/CHANGELOG.md)
 - **License:** MIT — [`inventory_manager/LICENSE`](inventory_manager/LICENSE)
 

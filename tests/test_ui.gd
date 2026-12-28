@@ -8,16 +8,48 @@ func run(t) -> void:
 	await t.process_frame
 	await _test_panel_slots(t)
 	await _test_panel_interactions(t)
+	await _test_click_left_hold(t)
+	await _test_click_right_unit(t)
+	await _test_right_click_gathers_units(t)
+	await _test_right_click_empty_keeps_holding(t)
+	await _test_click_merge_and_swap(t)
+	await _test_click_trash_and_cancel(t)
 	await _test_tooltip(t)
+	await _test_tooltip_disabled_while_holding(t)
 
 
-func _make_item(id: StringName, display_name: String, max_stack: int, description: String = "") -> InvItemData:
+func _make_item(
+	id: StringName,
+	display_name: String,
+	max_stack: int,
+	description: String = "",
+	icon: Texture2D = null
+) -> InvItemData:
 	var item := InvItemData.new()
 	item.id = id
 	item.display_name = display_name
 	item.description = description
 	item.max_stack = max_stack
+	item.icon = icon
 	return item
+
+
+func _left_click(slot: InventorySlot) -> void:
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	slot._gui_input(press)
+	var release := InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_LEFT
+	release.pressed = false
+	slot._gui_input(release)
+
+
+func _right_click(slot: InventorySlot) -> void:
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_RIGHT
+	press.pressed = true
+	slot._gui_input(press)
 
 
 func _make_panel(t) -> InventoryPanel:
@@ -121,6 +153,327 @@ func _test_panel_interactions(t) -> void:
 	await t.process_frame
 
 
+func _test_click_left_hold(t) -> void:
+	var texture := PlaceholderTexture2D.new()
+	var potion := _make_item(&"potion", "Potion", 5, "", texture)
+	var inv := InventoryManager.new()
+	inv.max_capacity = 4
+	inv.add_to_slot(0, potion, 3)
+
+	var panel := _make_panel(t)
+	panel.bind(inv)
+	await t.process_frame
+
+	var slot0: InventorySlot = panel.slots_container.get_child(0)
+	t.check(slot0.panel == panel, "slot knows its panel")
+	_left_click(slot0)
+	await t.process_frame
+
+	t.check(panel.has_held_stack(), "left click picks up a stack")
+	t.check(panel.held_stack.item == potion, "held stack has the clicked item")
+	t.check_eq(panel.held_stack.quantity, 3, "left click holds the whole stack")
+	t.check(not inv.has_item(potion), "held stack is detached from inventory")
+	t.check(panel.held_preview != null, "held preview is visible")
+	var content := panel.held_preview.get_node("Content") as Control
+	t.check_eq(content.position, Vector2(4.0, 4.0), "held preview sits bottom-right of cursor")
+	t.check_eq(content.size, Vector2(24.0, 24.0), "held preview keeps slot size")
+	var icon := content.get_node("Icon") as TextureRect
+	t.check(icon.texture == texture, "held preview shows the item icon")
+	var count := content.get_node("QuantityLabel") as Label
+	t.check_eq(count.text, "3", "held preview shows the stack quantity")
+	t.check_eq(count.horizontal_alignment, HORIZONTAL_ALIGNMENT_RIGHT, "quantity is right aligned")
+	t.check_eq(count.vertical_alignment, VERTICAL_ALIGNMENT_BOTTOM, "quantity is bottom aligned")
+
+	panel._position_held_preview_at(Vector2(100.0, 50.0))
+	t.check_eq(panel.held_preview.global_position, Vector2(100.0, 50.0), "held preview follows cursor origin")
+
+	var slot3: InventorySlot = panel.slots_container.get_child(3)
+	_left_click(slot3)
+	await t.process_frame
+	t.check(not panel.has_held_stack(), "second left click drops the held stack")
+	t.check(panel.held_preview == null, "held preview is removed after drop")
+	t.check(inv.inventory[3] != null and inv.inventory[3].item == potion, "stack dropped into target slot")
+	t.check_eq(inv.inventory[3].quantity, 3, "dropped stack keeps quantity")
+	t.check_eq(inv.count_item(potion), 3, "no items lost on drop")
+	var shown_slot: InventorySlot = panel.slots_container.get_child(3)
+	t.check(shown_slot.item_data == potion, "panel shows dropped stack in target slot")
+
+	panel.queue_free()
+	await t.process_frame
+
+
+func _test_click_right_unit(t) -> void:
+	var potion := _make_item(&"potion", "Potion", 5)
+	var inv := InventoryManager.new()
+	inv.max_capacity = 4
+	inv.add_to_slot(0, potion, 4)
+
+	var panel := _make_panel(t)
+	panel.bind(inv)
+	await t.process_frame
+
+	var slot0: InventorySlot = panel.slots_container.get_child(0)
+	_right_click(slot0)
+	await t.process_frame
+	t.check(panel.has_held_stack(), "right click picks up one unit")
+	t.check_eq(panel.held_stack.quantity, 1, "right click holds a single unit")
+	t.check(panel.held_is_partial, "unit pickup is marked partial")
+	t.check_eq(inv.inventory[0].quantity, 3, "source stack keeps the rest")
+	var count := panel.held_preview.get_node("Content/QuantityLabel") as Label
+	t.check_eq(count.text, "1", "held preview shows quantity 1")
+
+	var slot1: InventorySlot = panel.slots_container.get_child(1)
+	_left_click(slot1)
+	await t.process_frame
+	t.check(not panel.has_held_stack(), "clicking a slot drops the held unit")
+	t.check(inv.inventory[0] != null and inv.inventory[0].quantity == 3, "origin stack unchanged")
+	t.check(inv.inventory[1] != null and inv.inventory[1].item == potion, "unit placed in target slot")
+	t.check_eq(inv.inventory[1].quantity, 1, "target receives exactly one unit")
+
+	panel.queue_free()
+	await t.process_frame
+
+
+func _test_right_click_gathers_units(t) -> void:
+	var potion := _make_item(&"potion", "Potion", 5)
+	var inv := InventoryManager.new()
+	inv.max_capacity = 4
+	inv.add_to_slot(0, potion, 3)
+	inv.add_to_slot(2, potion, 3)
+
+	var panel := _make_panel(t)
+	panel.bind(inv)
+	await t.process_frame
+
+	_right_click(panel.slots_container.get_child(0) as InventorySlot)
+	await t.process_frame
+	t.check_eq(panel.held_stack.quantity, 1, "first right click holds one unit")
+
+	_right_click(panel.slots_container.get_child(0) as InventorySlot)
+	await t.process_frame
+	t.check_eq(panel.held_stack.quantity, 2, "right clicking same slot picks another unit")
+	t.check_eq(inv.inventory[0].quantity, 1, "origin stack loses another unit")
+	var count := panel.held_preview.get_node("Content/QuantityLabel") as Label
+	t.check_eq(count.text, "2", "held preview updates gathered quantity")
+
+	_right_click(panel.slots_container.get_child(2) as InventorySlot)
+	await t.process_frame
+	t.check_eq(panel.held_stack.quantity, 3, "right clicking another same-item slot picks another unit")
+	t.check_eq(inv.inventory[2].quantity, 2, "other same-item stack loses one unit")
+	count = panel.held_preview.get_node("Content/QuantityLabel") as Label
+	t.check_eq(count.text, "3", "preview reflects all gathered units")
+	t.check(panel.held_is_partial, "gathered held stack stays partial")
+	t.check_eq(panel.held_origin_index, 0, "held origin stays at initial slot")
+	t.check_eq(inv.count_item(potion) + panel.held_stack.quantity, 6, "no units lost while gathering")
+
+	_left_click(panel.slots_container.get_child(3) as InventorySlot)
+	await t.process_frame
+	t.check(not panel.has_held_stack(), "left click drops gathered stack")
+	t.check_eq(inv.inventory[3].quantity, 3, "gathered stack dropped together")
+	t.check_eq(inv.inventory[0].quantity, 1, "origin remainder stays in place")
+	t.check_eq(inv.inventory[2].quantity, 2, "source stack remainder stays in place")
+	t.check_eq(inv.count_item(potion), 6, "all units preserved after drop")
+
+	panel.queue_free()
+	await t.process_frame
+
+	# Gathering stops at max_stack without dropping the held stack.
+	var capped_potion := _make_item(&"potion", "Potion", 3)
+	var capped := InventoryManager.new()
+	capped.max_capacity = 3
+	capped.add_to_slot(0, capped_potion, 2)
+	capped.add_to_slot(1, capped_potion, 2)
+	var cap_panel := _make_panel(t)
+	cap_panel.bind(capped)
+	await t.process_frame
+
+	_right_click(cap_panel.slots_container.get_child(0) as InventorySlot)
+	await t.process_frame
+	_right_click(cap_panel.slots_container.get_child(1) as InventorySlot)
+	await t.process_frame
+	_right_click(cap_panel.slots_container.get_child(1) as InventorySlot)
+	await t.process_frame
+	t.check_eq(cap_panel.held_stack.quantity, 3, "gathering fills up to max_stack")
+	t.check_eq(capped.inventory.size(), 1, "fully gathered trailing stack is trimmed")
+	t.check_eq(capped.inventory[0].quantity, 1, "first source keeps its remaining unit")
+	_right_click(cap_panel.slots_container.get_child(0) as InventorySlot)
+	await t.process_frame
+	t.check_eq(cap_panel.held_stack.quantity, 3, "held stack never exceeds max_stack")
+	t.check_eq(capped.inventory[0].quantity, 1, "source untouched when held stack is full")
+	t.check(cap_panel.has_held_stack(), "right click on same item when full keeps holding")
+
+	cap_panel.queue_free()
+	await t.process_frame
+
+
+func _test_right_click_empty_keeps_holding(t) -> void:
+	var potion := _make_item(&"potion", "Potion", 5)
+	var inv := InventoryManager.new()
+	inv.max_capacity = 4
+	inv.add_to_slot(0, potion, 4)
+
+	var panel := _make_panel(t)
+	panel.bind(inv)
+	await t.process_frame
+
+	_left_click(panel.slots_container.get_child(0) as InventorySlot)
+	await t.process_frame
+	t.check_eq(panel.held_stack.quantity, 4, "left click holds full stack")
+
+	_right_click(panel.slots_container.get_child(2) as InventorySlot)
+	await t.process_frame
+	t.check(panel.has_held_stack(), "right click on empty slot keeps holding")
+	t.check_eq(panel.held_stack.quantity, 3, "held stack loses one unit")
+	t.check(inv.inventory[2] != null and inv.inventory[2].item == potion, "empty slot receives the item")
+	t.check_eq(inv.inventory[2].quantity, 1, "empty slot receives exactly one unit")
+	t.check_eq(inv.count_item(potion) + panel.held_stack.quantity, 4, "placed and held units add up")
+	var count := panel.held_preview.get_node("Content/QuantityLabel") as Label
+	t.check_eq(count.text, "3", "held preview updates after placing one unit")
+
+	_right_click(panel.slots_container.get_child(3) as InventorySlot)
+	await t.process_frame
+	t.check_eq(panel.held_stack.quantity, 2, "right click places another single unit")
+	t.check_eq(inv.inventory[3].quantity, 1, "second empty slot receives one unit")
+
+	panel.cancel_held_stack()
+	await t.process_frame
+	t.check(not panel.has_held_stack(), "cancel ends holding")
+	t.check_eq(inv.inventory[0].quantity, 2, "held remainder returns to origin slot")
+	t.check_eq(inv.inventory[2].quantity, 1, "previously placed unit stays in slot 2")
+	t.check_eq(inv.inventory[3].quantity, 1, "previously placed unit stays in slot 3")
+	t.check_eq(inv.count_item(potion), 4, "total count preserved after splitting")
+
+	panel.queue_free()
+	await t.process_frame
+
+	# Placing the final held unit clears the held state and preview.
+	var last_inv := InventoryManager.new()
+	last_inv.max_capacity = 4
+	last_inv.add_to_slot(0, potion, 1)
+	var last_panel := _make_panel(t)
+	last_panel.bind(last_inv)
+	await t.process_frame
+
+	_left_click(last_panel.slots_container.get_child(0) as InventorySlot)
+	await t.process_frame
+	_right_click(last_panel.slots_container.get_child(2) as InventorySlot)
+	await t.process_frame
+	t.check(not last_panel.has_held_stack(), "placing last unit ends holding")
+	t.check(last_panel.held_preview == null, "held preview removed after last unit")
+	t.check(last_inv.inventory[2] != null and last_inv.inventory[2].quantity == 1, "last unit placed in empty slot")
+
+	last_panel.queue_free()
+	await t.process_frame
+
+
+func _test_click_merge_and_swap(t) -> void:
+	var potion := _make_item(&"potion", "Potion", 5)
+	var coin := _make_item(&"coin", "Coin", 100)
+
+	# Merge held stack into a partial same-item stack; overflow returns to origin.
+	var inv := InventoryManager.new()
+	inv.max_capacity = 4
+	inv.add_to_slot(0, potion, 3)
+	inv.add_to_slot(2, potion, 4)
+	var panel := _make_panel(t)
+	panel.bind(inv)
+	await t.process_frame
+
+	_left_click(panel.slots_container.get_child(0) as InventorySlot)
+	await t.process_frame
+	_left_click(panel.slots_container.get_child(2) as InventorySlot)
+	await t.process_frame
+	t.check(not panel.has_held_stack(), "merge drop ends holding")
+	t.check_eq(inv.inventory[2].quantity, 5, "target stack filled to max_stack")
+	t.check_eq(inv.inventory[0].quantity, 2, "overflow returned to origin slot")
+	t.check_eq(inv.count_item(potion), 7, "merge preserves total quantity")
+
+	panel.queue_free()
+	await t.process_frame
+
+	# Swap held whole stack with a different item stack.
+	var swap_inv := InventoryManager.new()
+	swap_inv.max_capacity = 4
+	swap_inv.add_to_slot(0, potion, 2)
+	swap_inv.add_to_slot(1, coin, 10)
+	var swap_panel := _make_panel(t)
+	swap_panel.bind(swap_inv)
+	await t.process_frame
+
+	_left_click(swap_panel.slots_container.get_child(0) as InventorySlot)
+	await t.process_frame
+	_left_click(swap_panel.slots_container.get_child(1) as InventorySlot)
+	await t.process_frame
+	t.check(not swap_panel.has_held_stack(), "swap drop ends holding")
+	t.check(swap_inv.inventory[1].item == potion and swap_inv.inventory[1].quantity == 2, "held stack swapped into target")
+	t.check(swap_inv.inventory[0].item == coin and swap_inv.inventory[0].quantity == 10, "target stack swapped into origin")
+	t.check_eq(swap_inv.count_item(potion), 2, "swap preserves held item count")
+
+	# A single unit picked with right click cannot swap with a different stack.
+	swap_inv.add_to_slot(2, potion, 4)
+	await t.process_frame
+	_right_click(swap_panel.slots_container.get_child(2) as InventorySlot)
+	await t.process_frame
+	_left_click(swap_panel.slots_container.get_child(0) as InventorySlot)
+	await t.process_frame
+	t.check(not swap_panel.has_held_stack(), "invalid unit drop returns unit to origin")
+	t.check_eq(swap_inv.inventory[2].quantity, 4, "unit returned to source stack")
+	t.check(swap_inv.inventory[0].item == coin, "different stack left untouched")
+
+	swap_panel.queue_free()
+	await t.process_frame
+
+
+func _test_click_trash_and_cancel(t) -> void:
+	var potion := _make_item(&"potion", "Potion", 5)
+	var coin := _make_item(&"coin", "Coin", 100)
+	var inv := InventoryManager.new()
+	inv.max_capacity = 4
+	inv.add_to_slot(0, potion, 3)
+	inv.add_to_slot(1, coin, 5)
+	var panel := _make_panel(t)
+	panel.bind(inv)
+	await t.process_frame
+
+	_left_click(panel.slots_container.get_child(0) as InventorySlot)
+	await t.process_frame
+	panel.trash_slot.clicked.emit()
+	await t.process_frame
+	t.check(not panel.has_held_stack(), "trash click discards held stack")
+	t.check(not inv.has_item(potion), "trash click removes whole held stack")
+	t.check_eq(inv.count_item(coin), 5, "trash click leaves other items untouched")
+	t.check(panel.held_preview == null, "trash click hides held preview")
+
+	_right_click(panel.slots_container.get_child(1) as InventorySlot)
+	await t.process_frame
+	t.check_eq(panel.held_stack.quantity, 1, "right click grabs one coin")
+	panel.trash_slot.clicked.emit()
+	await t.process_frame
+	t.check(not panel.has_held_stack(), "trash click discards held unit")
+	t.check_eq(inv.inventory[1].quantity, 4, "source stack keeps remaining coins")
+
+	_right_click(panel.slots_container.get_child(1) as InventorySlot)
+	await t.process_frame
+	panel.cancel_held_stack()
+	await t.process_frame
+	t.check(not panel.has_held_stack(), "cancel returns held stack")
+	t.check_eq(inv.inventory[1].quantity, 4, "cancelled unit returned to origin")
+
+	_left_click(panel.slots_container.get_child(1) as InventorySlot)
+	await t.process_frame
+	t.check(panel.has_held_stack(), "holding stack before panel hides")
+	panel.visible = false
+	await t.process_frame
+	t.check(not panel.has_held_stack(), "hiding panel cancels held stack")
+	t.check(panel.held_preview == null, "hiding panel removes held preview")
+	t.check_eq(inv.count_item(coin), 4, "hidden panel returns held stack to inventory")
+	panel.visible = true
+	await t.process_frame
+
+	panel.queue_free()
+	await t.process_frame
+
+
 func _test_tooltip(t) -> void:
 	var description := "A long potion description that should wrap across multiple lines inside the fixed width tooltip without growing to the height of the window."
 	var potion := _make_item(&"potion", "Potion", 3, description)
@@ -159,6 +512,44 @@ func _test_tooltip(t) -> void:
 	t.check(not box.visible, "unhover hides tooltip")
 	slot1.hovered.emit(slot1)
 	t.check(not box.visible, "hovering empty slot does not show tooltip")
+
+	panel.queue_free()
+	await t.process_frame
+
+
+func _test_tooltip_disabled_while_holding(t) -> void:
+	var potion := _make_item(&"potion", "Potion", 5, "Restores health.")
+	var coin := _make_item(&"coin", "Coin", 100, "Currency.")
+	var inv := InventoryManager.new()
+	inv.max_capacity = 4
+	inv.add_to_slot(0, potion, 2)
+	inv.add_to_slot(1, coin, 5)
+
+	var panel := _make_panel(t)
+	panel.bind(inv)
+	await t.process_frame
+
+	var slot0: InventorySlot = panel.slots_container.get_child(0)
+	slot0.hovered.emit(slot0)
+	t.check(panel.description_box.visible, "tooltip visible before holding")
+
+	_left_click(slot0)
+	await t.process_frame
+	t.check(panel.has_held_stack(), "stack is held")
+	t.check(not panel.description_box.visible, "tooltip hides when pickup starts")
+
+	var coin_slot: InventorySlot = panel.slots_container.get_child(1)
+	coin_slot.hovered.emit(coin_slot)
+	t.check(not panel.description_box.visible, "hovering occupied slot while holding keeps tooltip hidden")
+
+	var target_slot: InventorySlot = panel.slots_container.get_child(3)
+	_left_click(target_slot)
+	await t.process_frame
+	t.check(not panel.has_held_stack(), "stack dropped")
+	var coin_slot_after: InventorySlot = panel.slots_container.get_child(1)
+	coin_slot_after.hovered.emit(coin_slot_after)
+	t.check(panel.description_box.visible, "tooltip works again after dropping")
+	t.check_eq(panel.description_name.text, "Coin", "tooltip shows hovered item after dropping")
 
 	panel.queue_free()
 	await t.process_frame

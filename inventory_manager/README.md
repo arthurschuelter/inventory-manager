@@ -33,8 +33,15 @@ Instance `ui/inventory_panel.tscn` and call `inventory_panel.bind(inventory)`.
 - Renders one slot per `max_capacity` (or occupied slots/`columns` when
   unlimited), empty slots included. `columns` is configurable (default 8) and
   `slot_scene` can be overridden.
-- Slots show icons and stack quantities; drag a filled slot onto another slot
+- Slots show icons and stack quantities. Drag a filled slot onto another slot
   to move or swap stacks, or onto the Trash slot to remove the whole stack.
+- Click interactions: left click grabs the whole stack, right click grabs one
+  unit, and the next click drops it (left click drops all, right click drops
+  one; into an empty slot, right click keeps holding the rest). Right-clicking
+  another slot with the same item adds another unit to the held stack (up to
+  `max_stack`). While holding or dragging, the icon and quantity follow the
+  cursor at its bottom-right. Clicking the Trash slot discards the held stack;
+  clicking outside returns it to its original slot.
 - Hovering shows an item name/description tooltip that follows the cursor;
   the Sort button calls `sort_inventory()`.
 
@@ -44,6 +51,7 @@ Signals: `item_added(item, quantity)`, `item_removed(item, quantity)`,
 `item_moved(from_index, to_index)`, `inventory_sorted`, `inventory_changed`.
 
 Methods: `can_add(item, quantity = 1)`, `add_item(...)`, `remove_item(...)`,
+`take_from_slot(index, quantity = 1)`, `add_to_slot(index, item, quantity = 1)`,
 `remove_slot(index)`, `move_item(from_index, to_index)`, `sort_inventory()`,
 `clear()`, `count_item(item)`, `has_item(item)`, `to_dict()`,
 `from_dict(data, item_database = {})`.

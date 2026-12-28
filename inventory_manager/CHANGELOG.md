@@ -4,6 +4,26 @@ All notable changes to the `inventory_manager` module are documented in this
 file. The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `InventoryManager.take_from_slot()` and `add_to_slot()` for moving partial or
+  whole stacks in and out of specific slots.
+- Click-to-move UI: left click picks up a whole stack, right click picks up one
+  unit, and the next click drops it (right click on an empty slot places one
+  unit and keeps holding the rest). Right-clicking a same-item slot keeps
+  gathering units into the held stack up to `max_stack`. Clicking the Trash
+  slot discards the held stack; clicking outside returns it to its original
+  slot.
+- Cursor stack preview showing the held/dragged item icon and quantity at the
+  bottom-right of the cursor.
+
+### Changed
+
+- Drag-and-drop preview shares the same bottom-right cursor offset and stack
+  layout as the click-held preview.
+
 ## [0.1.0] - 2026-12-28
 
 ### Added
